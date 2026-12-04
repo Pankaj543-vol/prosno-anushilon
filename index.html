@@ -58,6 +58,7 @@ a{color:var(--acc)}
 .ex{background:var(--bg);border-radius:10px;padding:10px 12px;margin-top:8px;font-size:15.5px;white-space:pre-wrap}
 table.sub{width:100%;border-collapse:collapse;font-size:15px}table.sub td{padding:6px 4px;border-bottom:1px solid var(--line)}table.sub td.n{text-align:right;white-space:nowrap}
 .pre{white-space:pre-wrap;font-size:15px}
+.thumbs{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.th{position:relative;width:84px;height:110px;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:var(--bg)}.th img{width:100%;height:100%;object-fit:cover}.th .pdf{display:grid;place-items:center;height:100%;text-align:center;font-weight:600;font-size:14px;line-height:1.2}.th .rm{position:absolute;top:2px;right:2px;min-height:32px;width:32px;padding:0;border-radius:50%;background:var(--bad);color:#fff;border:none;font-size:20px;line-height:1}
 </style></head><body>
 <div class="wrap" id="app"><h1>প্রশ্ন অনুশীলন</h1><p class="mut">খুলছে…</p></div>
 <script src="notes.js"></script>
@@ -221,6 +222,28 @@ async function expireOld(){
   if(ch)await save('tests');
 }
 
+
+const thumbURL=new WeakMap();
+function fileListHTML(files,key){
+  if(!files?.length)return '';
+  return `<div class="thumbs">${files.map((f,i)=>{
+    let inner;
+    if(/^image\//.test(f.type)){let u=thumbURL.get(f);if(!u){u=URL.createObjectURL(f);thumbURL.set(f,u);}inner=`<img src="${u}" alt="">`;}
+    else inner=`<span class="pdf">PDF<br><small>${esc((f.name||'').slice(0,14))}</small></span>`;
+    return `<div class="th">${inner}<button class="rm" data-a="rmFile" data-key="${key}" data-i="${i}" aria-label="সরান">×</button></div>`;}).join('')}</div>`;
+}
+function pickerHTML(key,label,note,accept){
+  const files=view[key]||[];
+  return `<label>${label}</label>
+  <div class="row"><button data-a="pickCam" data-key="${key}">ক্যামেরায় ছবি তুলুন</button><button data-a="pickGal" data-key="${key}">গ্যালারি / PDF থেকে</button></div>
+  <input id="cam_${key}" data-key="${key}" class="fpick" type="file" accept="image/*" capture="environment" hidden>
+  <input id="gal_${key}" data-key="${key}" class="fpick" type="file" accept="${accept}" multiple hidden>
+  ${fileListHTML(files,key)}
+  <p class="mut" id="note_${key}">${files.length?`<b style="color:var(--ok)">${bn(files.length)}টা ছবি/ফাইল নেওয়া হয়েছে।</b> আরও পাতা থাকলে আবার "ক্যামেরায় ছবি তুলুন" টিপুন — আগেরগুলো থেকে যাবে।`:note}</p>`;
+}
+async function saveDraft(){
+  try{await dset('draft',view.files?.length&&view.name==='dept'?{dept:view.id,src:view.src||'book',files:view.files}:null);}catch(e){}
+}
 /* ---------- পর্দাগুলো ---------- */
 const V={};
 V.home=()=>{
@@ -258,7 +281,7 @@ V.settings=()=>`<button class="link" data-a="home">← ফিরে যান</b
   <ol style="padding-left:20px;margin:6px 0"><li>এই লিংক খুলুন: <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener">aistudio.google.com/app/apikey</a></li><li>নিজের Google অ্যাকাউন্টে ঢুকুন।</li><li>"Create API key" টিপুন।</li><li>যে লম্বা লেখাটা আসবে (AQ. বা AIza… দিয়ে শুরু), কপি করে নিচে বসান।</li></ol>
   <label for="kin">চাবি</label><input id="kin" data-fresh="1" value="${esc(KEY())}" placeholder="AQ.… বা AIza…" autocomplete="off">
   <div id="msg"></div><div class="row" style="margin-top:10px"><button class="pri" data-a="saveKey">সেভ করে যাচাই করুন</button>${KEY()?'<button class="danger" data-a="delKey">চাবি মুছুন</button>':''}</div>
-  <p class="mut" style="margin-top:12px">অ্যাপের সংস্করণ: ৯ · চাবিটা শুধু এই ফোনেই থাকে। কাউকে অ্যাপ দিলে তিনি নিজের চাবি বসাবেন। আপনার চাবি কাউকে দেবেন না।</p></div>`;
+  <p class="mut" style="margin-top:12px">অ্যাপের সংস্করণ: ১০ · চাবিটা শুধু এই ফোনেই থাকে। কাউকে অ্যাপ দিলে তিনি নিজের চাবি বসাবেন। আপনার চাবি কাউকে দেবেন না।</p></div>`;
 
 V.dept=()=>{
   const d=deptOf(view.id);
@@ -269,12 +292,13 @@ V.dept=()=>{
     <label for="rnote">কোন TET বিষয়ের ধাঁচ জানা থাকবে</label><select id="rnote" data-fresh="1"><option value="">কোনোটা নয়</option>${Object.entries(SUBJ).map(([k,v])=>`<option value="${k}" ${d.note===k?'selected':''}>${v}</option>`).join('')}</select>
     <div class="row" style="margin-top:10px"><button class="pri" data-a="saveName">সেভ</button><button data-a="cancelName">বাতিল</button></div></div>`;
   else h+=`<div class="top"><h1>${esc(d.name)}</h1><button class="link" data-a="rename">বদলান</button></div>`;
+  if(view.restored)h+=`<div class="note">আগে তোলা ছবিগুলো রেখে দেওয়া হয়েছে — নিচে দেখুন। এবার "প্রশ্ন বানাও" টিপুন।</div>`;
   if(d.note&&NOTES[d.note])h+=`<details class="card"><summary style="cursor:pointer;font-weight:500">পুরনো TET প্রশ্নের ধাঁচ (অ্যাপে আগে থেকে দেওয়া)</summary><p class="pre">${esc(NOTES[d.note].text)}</p>${NOTES[d.note].others?`<p style="font-weight:500;margin:12px 0 4px">পাশের রাজ্যের ধাঁচ</p><p class="pre">${esc(NOTES[d.note].others)}</p>`:''}</details>`;
   h+=`<div class="card"><h2>নতুন পরীক্ষা</h2>
   <label>প্রশ্ন কোথা থেকে হবে</label><div class="row src">${Object.entries(SRC).map(([k,v])=>`<button class="${k===src?'on':''}" data-a="src" data-k="${k}">${v}</button>`).join('')}</div>
   <label for="topic">টপিক ${src==='topic'?'(লিখতেই হবে)':src==='past'?'(লিখুন, অথবা পাতার ছবি দিন — অ্যাপ নিজেই টপিক বুঝে নেবে)':'(না লিখলে অ্যাপ ছবি দেখে নিজেই বুঝে নেবে)'}</label><input id="topic" placeholder="সন্ধি, পিয়াজে, শতকরা…">`;
   if(src==='past')h+=`<div class="note">${ps.length?`আপনার ${bn(ps.length)}টা প্রশ্নপত্র থেকে এই টপিকের পুরনো প্রশ্ন খুঁজে আগে দেওয়া হবে, প্রতিটার পাশে কোথা থেকে এসেছে লেখা থাকবে। বাকিগুলো হবে এই টপিক আর আশেপাশের টপিকের নতুন প্রশ্ন।`:'এই বিভাগে এখনও কোনো প্রশ্নপত্র যোগ করা নেই, তাই পুরনো প্রশ্ন খোঁজা যাবে না। নিচে "+ প্রশ্নপত্র যোগ করুন" দিয়ে আগে PDF দিন।'}</div>`;
-  if(src!=='topic')h+=`<label for="pgFiles">${src==='past'?'বইয়ের পাতার ছবি (ইচ্ছে হলে)':'আজকের বইয়ের পাতার ছবি বা PDF'}</label><input id="pgFiles" type="file" accept="image/*,application/pdf" multiple><p class="mut" id="pgNote">${view.files?.length?bn(view.files.length)+'টা ফাইল বাছা হয়েছে':'সোজা করে, আলোতে তোলা ছবি দিন। একসঙ্গে কয়েকটা দেওয়া যাবে।'}</p>`;
+  if(src!=='topic')h+=pickerHTML('files',src==='past'?'বইয়ের পাতার ছবি (ইচ্ছে হলে)':'আজকের বইয়ের পাতার ছবি বা PDF','সোজা করে, আলোতে তোলা ছবি দিন। একটা একটা করে কয়েকটা পাতার ছবি তোলা যাবে।','image/*,application/pdf');
   h+=`<label>প্রশ্নের ধাঁচ</label><div class="row src">${Object.entries(STYLE).map(([k,v])=>`<button class="${k===style?'on':''}" data-a="style" data-k="${k}">${v}</button>`).join('')}</div>
   <label for="cnt">কটা প্রশ্ন</label><select id="cnt">${[5,10,15,20,25,30,40,50].map(n=>`<option value="${n}" ${n===30?'selected':''}>${bn(n)}টা</option>`).join('')}</select>
   <label for="tlim">পরীক্ষার সময় (মিনিট)</label><input id="tlim" inputmode="numeric" placeholder="ফাঁকা রাখলে প্রতি প্রশ্নে ১ মিনিট">
@@ -300,8 +324,7 @@ V.paper=()=>{
   let h=`<button class="link" data-a="back">← ${esc(d?.name||'')}</button><h1>${view.pid?esc((view.state||'')+' '+(view.label||'')):'প্রশ্নপত্র যোগ করুন'}</h1>
   <div class="card"><label for="pstate">কোন রাজ্যের প্রশ্নপত্র</label><select id="pstate" data-fresh="${view.fresh?1:''}">${STATES.map(s=>`<option ${s===(view.state||'পশ্চিমবঙ্গ')?'selected':''}>${esc(s)}</option>`).join('')}</select>
   <label for="plabel">কোন বছরের / কী নাম</label><input id="plabel" placeholder="TET 2023" value="${esc(view.label||'')}" data-fresh="${view.fresh?1:''}">`;
-  if(!view.pid)h+=`<label for="ppFiles">প্রশ্নপত্রের PDF বা পাতার ছবি</label><input id="ppFiles" type="file" accept="image/*,application/pdf" multiple>
-    <p class="mut" id="ppNote">${view.pfiles?.length?bn(view.pfiles.length)+'টা ফাইল বাছা হয়েছে':'পুরো প্রশ্নপত্রের PDF দিলে অ্যাপ শুধু এই বিভাগের প্রশ্নগুলো তুলে নেবে।'}</p>
+  if(!view.pid)h+=`${pickerHTML('pfiles','প্রশ্নপত্রের PDF বা পাতার ছবি','পুরো প্রশ্নপত্রের PDF দিলে অ্যাপ শুধু এই বিভাগের প্রশ্নগুলো তুলে নেবে।','image/*,application/pdf')}
     <button data-a="readPaper">${busy?'পড়ছি…':'ফাইল থেকে প্রশ্ন পড়ো'}</button>${busy?` <button data-a="stopRead">থামান</button>`:''}<p class="mut" id="rdNote"></p>`;
   h+=`<label for="ptext">প্রশ্নপত্রের লেখা ${view.pid?'':'(পড়া হলে এখানে আসবে — ভুল থাকলে ঠিক করে নিন)'}</label>
   <textarea id="ptext" rows="14" data-fresh="${view.fresh?1:''}" ${view.builtin?'readonly':''}>${esc(view.text||'')}</textarea>
@@ -450,7 +473,7 @@ async function startTest(qs){
   const d=deptOf(view.id);
   cur={id:'t'+uid(),dept:d.id,deptName:d.name,topic:view.topic||'',at:Date.now(),qs,ans:qs.map(()=>null),submitted:false,spent:0,startedAt:Date.now()};
   if(view.tlim>0){cur.limit=view.tlim*60000;cur.deadline=Date.now()+cur.limit;}
-  gen=null;D.tests.push(cur);await save('tests');
+  gen=null;D.tests.push(cur);await save('tests');try{await dset('draft',null);}catch(e){}
   go({name:'test',id:d.id,i:0});
 }
 function persist(){clearTimeout(saveT);saveT=setTimeout(()=>save('tests'),500);}
@@ -497,6 +520,9 @@ Reply with ONLY JSON: {"a": <0-3 index of the truly correct option>, "e": "<expl
 /* ---------- বোতামের কাজ ---------- */
 const A={
   home:()=>go({name:'home'}),
+  pickCam:b=>document.getElementById('cam_'+b.dataset.key)?.click(),
+  pickGal:b=>document.getElementById('gal_'+b.dataset.key)?.click(),
+  rmFile:b=>{const k=b.dataset.key;view[k]=(view[k]||[]).filter((_,i)=>i!==Number(b.dataset.i));if(k==='files')saveDraft();render();},
   install:async()=>{
     if(instEvt){instEvt.prompt();const r=await instEvt.userChoice.catch(()=>null);instEvt=null;if(r?.outcome==='accepted'){try{localStorage.setItem('installed','1');}catch(e){}}render();return;}
     view.instHelp=true;render();
@@ -512,7 +538,7 @@ const A={
   },
   delKey:()=>{try{localStorage.removeItem('gkey');}catch(e){}go({name:'settings'});},
   open:b=>go({name:'dept',id:b.dataset.id}),
-  back:()=>{if(view.ctl)view.ctl.abort();if(cur?.set||!view.id)go({name:'home'});else go({name:'dept',id:view.id});},
+  back:()=>{if(view.ctl)view.ctl.abort();if((view.name==='result'&&cur?.set)||!view.id)go({name:'home'});else go({name:'dept',id:view.id,files:view.files||[]});},
   addDept:async()=>{
     const i=document.getElementById('newDept'),name=i.value.trim();
     if(!name){msg('বিভাগের নাম লিখুন।');return;}
@@ -600,8 +626,7 @@ async function importFile(f){
 app.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&A[b.dataset.a]){e.preventDefault();A[b.dataset.a](b);}});
 app.addEventListener('change',e=>{
   const t=e.target;
-  if(t.id==='pgFiles'){view.files=[...t.files];const n=document.getElementById('pgNote');if(n)n.textContent=bn(view.files.length)+'টা ফাইল বাছা হয়েছে';}
-  if(t.id==='ppFiles'){view.pfiles=[...t.files];const n=document.getElementById('ppNote');if(n)n.textContent=bn(view.pfiles.length)+'টা ফাইল বাছা হয়েছে';}
+  if(t.classList.contains('fpick')&&t.files?.length){const k=t.dataset.key;view[k]=[...(view[k]||[]),...t.files];t.value='';if(k==='files')saveDraft();render();}
   if(t.id==='impFile'&&t.files[0])importFile(t.files[0]);
 });
 
@@ -616,7 +641,9 @@ app.addEventListener('change',e=>{
   try{sets=(await (await fetch('sets/index.json',{cache:'no-cache'})).json()).sets||[];}catch(e){sets=[];}
   try{BANK=(await (await fetch('bank/papers.json',{cache:'no-cache'})).json()).papers||[];}catch(e){BANK=[];}
   await expireOld();
+  let restored=null;try{const dr=await dget('draft');if(dr&&dr.files?.length&&deptOf(dr.dept))restored=dr;}catch(e){}
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&view.name==='test')tick();});
+  if(restored){view={name:'dept',id:restored.dept,src:restored.src,files:restored.files,restored:true};}
   render();
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{});
   window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEvt=e;if(view.name==='home')render();});
