@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="bn"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>প্রশ্ন অনুশীলন</title>
+<meta name="theme-color" content="#1d4ed8">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#eef2f8,#0d131d);--card:light-dark(#ffffff,#172030);--ink:light-dark(#111c33,#e8edf6);--mut:light-dark(#4f5b70,#a2aec2);--line:light-dark(#d3dbe8,#2b384c);--acc:light-dark(#1d4ed8,#86a8ff);--accbg:light-dark(#e3ebfd,#1b2a4c);--ok:light-dark(#11733a,#63d68f);--okbg:light-dark(#e2f4e8,#12301f);--bad:light-dark(#b42318,#ff8f85);--badbg:light-dark(#fde8e6,#3b1817)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 'Hind Siliguri',system-ui,sans-serif;overflow-x:clip}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.wrap{max-width:680px;margin:0 auto;padding:14px 14px 70px}
+h1{font-size:30px;line-height:1.15;margin:6px 0 4px;font-weight:700}
+h2{font-size:21px;margin:0 0 8px;font-weight:600}
+.mut{color:var(--mut);font-size:15px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:12px 0}
+button{font:inherit;font-size:16px;min-height:44px;padding:8px 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.pri{background:var(--acc);border-color:var(--acc);color:light-dark(#fff,#0d131d);font-weight:600}
+button.link{border:none;background:none;color:var(--acc);padding:8px 4px}
+button.danger{color:var(--bad);border-color:var(--bad)}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+input,textarea,select{font:inherit;font-size:16px;width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+label{display:block;font-weight:500;margin:12px 0 4px}
+a{color:var(--acc)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.note{background:var(--accbg);border-radius:10px;padding:10px 12px;font-size:15px;margin:10px 0}
+.err{background:var(--badbg);color:var(--bad);border-radius:10px;padding:10px 12px;font-size:15px;margin:10px 0}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.dept{display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left;padding:14px 16px;margin:8px 0;border-radius:14px;min-height:64px}
+.dept b{font-size:18px;font-weight:600;display:block}
+.item{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}
+.item:last-child{border-bottom:none}
+.src button{flex:1 1 180px;text-align:left;font-size:15px}
+.src button.on{border:2px solid var(--acc);background:var(--accbg)}
+.tbar{display:flex;justify-content:space-between;align-items:center;gap:8px;position:sticky;top:0;background:var(--bg);padding:6px 0;z-index:2;font-size:15px}
+.qt{font-size:19px;font-weight:500;white-space:pre-wrap;margin:6px 0 12px}
+.opt{display:flex;gap:12px;align-items:center;width:100%;text-align:left;margin:8px 0;padding:10px 12px;border-radius:12px;min-height:52px;white-space:pre-wrap}
+.bub{flex:none;width:32px;height:32px;border-radius:50%;border:2px solid var(--mut);display:grid;place-items:center;font-weight:600;font-size:15px}
+.opt.sel{border:2px solid var(--acc);background:var(--accbg)}
+.opt.sel .bub{background:var(--acc);border-color:var(--acc);color:light-dark(#fff,#0d131d)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:6px;margin:12px 0}
+.num{padding:0;min-height:44px;font-size:15px}
+.num.done{background:var(--accbg);border-color:var(--acc)}
+.num.now{outline:2px solid var(--ink)}
+.prog{height:10px;background:var(--line);border-radius:99px;overflow:hidden;margin:10px 0}
+.prog i{display:block;height:100%;background:var(--acc);transition:width .4s}
+.big{font-size:46px;font-weight:700;line-height:1}
+.bar{display:flex;height:14px;border-radius:99px;overflow:hidden;margin:12px 0;background:var(--line)}
+.bar .g{background:var(--ok)}.bar .r{background:var(--bad)}
+.tag{display:inline-block;border-radius:8px;padding:2px 10px;font-size:15px;font-weight:500;margin:2px 4px 2px 0}
+.tag.g{background:var(--okbg);color:var(--ok)}.tag.r{background:var(--badbg);color:var(--bad)}.tag.n{background:var(--line);color:var(--ink)}
+.res.ok{border-left:5px solid var(--ok)}.res.bad{border-left:5px solid var(--bad)}
+.res .qt{font-size:17px}
+.ans{font-size:15px;margin:4px 0}
+.ex{background:var(--bg);border-radius:10px;padding:10px 12px;margin-top:8px;font-size:15.5px;white-space:pre-wrap}
+table.sub{width:100%;border-collapse:collapse;font-size:15px}table.sub td{padding:6px 4px;border-bottom:1px solid var(--line)}table.sub td.n{text-align:right;white-space:nowrap}
+.pre{white-space:pre-wrap;font-size:15px}
+</style></head><body>
+<div class="wrap" id="app"><h1>প্রশ্ন অনুশীলন</h1><p class="mut">খুলছে…</p></div>
+<script src="notes.js"></script>
+<script>
+{
+const app=document.getElementById('app');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const bn=n=>String(n).replace(/\d/g,d=>'০১২৩৪৫৬৭৮৯'[d]);
+const L=['ক','খ','গ','ঘ'];
+const NOTES=window.STYLE_NOTES||{};
+const SUBJ={cdp:'Child Psychology',bn:'বাংলা',en:'English',math:'অঙ্ক',evs:'পরিবেশ (EVS)'};
+const SRC={book:'শুধু বইয়ের পাতা থেকে',mix:'বইয়ের পাতা + বাইরের জ্ঞান',topic:'শুধু টপিক থেকে (ছবি ছাড়া)',past:'টপিক ধরে পুরনো প্রশ্ন + নতুন'};
+const STATES=['পশ্চিমবঙ্গ','ঝাড়খণ্ড','বিহার','ওড়িশা','অসম','ত্রিপুরা','CTET','অন্য'];
+const STYLE={wb:'শুধু পশ্চিমবঙ্গের ধাঁচে',all:'পশ্চিমবঙ্গ + পাশের রাজ্যের ধাঁচ'};
+const stateOf=p=>p.state||'পশ্চিমবঙ্গ';
+
+/* ---------- ফোনের ভেতরে তথ্য রাখা (IndexedDB) ---------- */
+let idb=null;
+function openDB(){return new Promise((res,rej)=>{const r=indexedDB.open('prosno',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
+function dget(k){return new Promise((res,rej)=>{const t=idb.transaction('kv').objectStore('kv').get(k);t.onsuccess=()=>res(t.result);t.onerror=()=>rej(t.error);});}
+function dset(k,v){return new Promise((res,rej)=>{const tx=idb.transaction('kv','readwrite');tx.objectStore('kv').put(v,k);tx.oncomplete=()=>res();tx.onerror=()=>rej(tx.error);});}
+let D={depts:[],papers:[],tests:[]};
+async function save(...keys){for(const k of keys)await dset(k,D[k]);}
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+
+/* ---------- Gemini ---------- */
+const KEY=()=>{try{return localStorage.getItem('gkey')||'';}catch(e){return '';}};
+const MODEL_FALLBACK=['gemini-2.5-flash','gemini-flash-latest','gemini-2.0-flash'];
+async function modelList(){
+  try{const c=JSON.parse(localStorage.getItem('gmodels')||'null');if(c&&Date.now()-c.at<7*864e5)return c.list;}catch(e){}
+  let list=[];
+  try{
+    const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200&key='+encodeURIComponent(KEY()));
+    const j=await r.json();
+    const ok=(j.models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')).map(m=>m.name.replace('models/',''))
+      .filter(n=>/gemini/.test(n)&&/flash/.test(n)&&!/(image|tts|audio|live|embed|exp|lite|thinking|robot|computer|8b)/.test(n));
+    const ver=n=>parseFloat((n.match(/gemini-(\d+(\.\d+)?)/)||[0,0])[1]);
+    ok.sort((a,b)=>(/preview/.test(a)-/preview/.test(b))||ver(b)-ver(a));
+    list=ok;
+  }catch(e){}
+  for(const m of MODEL_FALLBACK)if(!list.includes(m))list.push(m);
+  try{localStorage.setItem('gmodels',JSON.stringify({at:Date.now(),list}));}catch(e){}
+  return list;
+}
+function parseJSON(t){
+  try{return JSON.parse(t);}catch(e){}
+  const m=t.match(/```(?:json)?\s*([\s\S]*?)```/);if(m){try{return JSON.parse(m[1]);}catch(e){}}
+  const a=t.indexOf('['),b=t.lastIndexOf(']'),c=t.indexOf('{'),d=t.lastIndexOf('}');
+  const s=(a>=0&&(a<c||c<0))?t.slice(a,b+1):t.slice(c,d+1);
+  try{return JSON.parse(s);}catch(e){throw {code:'badjson'};}
+}
+async function gem(parts,{json=false,signal}={}){
+  if(!KEY())throw {code:'nokey'};
+  let last=null;
+  const good=localStorage.getItem('gmodel');
+  let models=await modelList();if(good&&models.includes(good))models=[good,...models.filter(m=>m!==good)];
+  for(const model of models){
+    let r,j;
+    try{
+      r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(KEY())}`,{method:'POST',signal,headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({contents:[{role:'user',parts}],generationConfig:json?{responseMimeType:'application/json',temperature:0.8}:{temperature:0.1}})});
+      j=await r.json().catch(()=>({}));
+    }catch(e){if(e.name==='AbortError')throw {code:'cancelled'};throw {code:'net'};}
+    if(r.ok){
+      const t=(j.candidates?.[0]?.content?.parts||[]).filter(p=>!p.thought).map(p=>p.text||'').join('');
+      if(!t)throw {code:'empty'};
+      try{localStorage.setItem('gmodel',model);}catch(e){}
+      return json?parseJSON(t):t;
+    }
+    const msg=j?.error?.message||'';
+    if(r.status===400&&/api key/i.test(msg))throw {code:'badkey'};
+    if(r.status===403&&/api key|permission/i.test(msg)&&!/model/i.test(msg))throw {code:'badkey'};
+    if(r.status===404||(r.status===429&&/limit: 0|free_tier.*0/i.test(msg))||r.status===403){last={code:'model'};continue;}
+    if(r.status===429)throw {code:'quota'};
+    if(r.status===413||/too large|payload/i.test(msg))throw {code:'big'};
+    throw {code:'api',message:msg};
+  }
+  throw last||{code:'api'};
+}
+const toB64=b=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]);r.onerror=rej;r.readAsDataURL(b);});
+async function shrink(file){
+  if(!/^image\//.test(file.type))return file;
+  try{
+    const bmp=await createImageBitmap(file);const sc=Math.min(1,1600/Math.max(bmp.width,bmp.height));
+    const c=document.createElement('canvas');c.width=Math.round(bmp.width*sc);c.height=Math.round(bmp.height*sc);
+    c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);
+    return await new Promise(r=>c.toBlob(r,'image/jpeg',0.85));
+  }catch(e){return file;}
+}
+async function fileParts(files){
+  const out=[];
+  for(const f of files){
+    const b=f.type==='application/pdf'||/\.pdf$/i.test(f.name)?f:await shrink(f);
+    out.push({inline_data:{mime_type:b.type||'application/pdf',data:await toB64(b)}});
+  }
+  return out;
+}
+function errMsg(e){
+  return ({nokey:'আগে Gemini-র চাবি বসান। উপরের "চাবি" বোতাম টিপুন।',
+    badkey:'Gemini-র চাবিটা কাজ করছে না। চাবিটা আবার কপি করে বসান।',
+    quota:'আজকের বিনামূল্যের সীমা শেষ, বা খুব তাড়াতাড়ি অনেকবার চাওয়া হয়েছে। এক মিনিট পরে, না হলে কাল আবার চেষ্টা করুন।',
+    model:'আপনার চাবিতে কোনো Gemini মডেল চালানো যাচ্ছে না। AI Studio-তে নতুন চাবি বানিয়ে দেখুন।',
+    big:'ফাইলটা খুব বড়। কম পাতার PDF বা কম ছবি দিন।',
+    net:'ইন্টারনেট সংযোগ নেই, বা Gemini-তে পৌঁছনো যাচ্ছে না।',
+    badjson:'প্রশ্নগুলো ঠিকমতো আসেনি। আবার চেষ্টা করুন।',
+    empty:'Gemini কোনো উত্তর দেয়নি। আবার চেষ্টা করুন।',
+    cancelled:'থামানো হয়েছে।'})[e?.code]||('কিছু একটা গোলমাল হল। আবার চেষ্টা করুন।'+(e?.message?' ('+e.message.slice(0,120)+')':''));
+}
+
+/* ---------- সাহায্যকারী ---------- */
+let view={name:'home'},cur=null,gen=null,saveT=null,clockT=null,sets=[],BANK=[];
+const deptOf=id=>D.depts.find(d=>d.id===id);
+const papersOf=id=>{const d=deptOf(id);const own=D.papers.filter(p=>p.dept===id).sort((a,b)=>(b.at||0)-(a.at||0));const bi=d&&d.note?BANK.filter(p=>p.subj===d.note).map(p=>({...p,dept:id,builtin:true})):[];return [...own,...bi];};
+const ownPapersOf=id=>D.papers.filter(p=>p.dept===id);
+const testsOf=id=>D.tests.filter(t=>t.dept===id).sort((a,b)=>(b.at||0)-(a.at||0));
+const scoreOf=t=>t.qs.reduce((s,q,i)=>s+(t.ans[i]===q.a?1:0),0);
+const dateOf=ms=>new Date(ms).toLocaleDateString('bn-IN',{day:'numeric',month:'long'});
+function chunk(a,n){const r=[];for(let i=0;i<a.length;i+=n)r.push(a.slice(i,i+n));return r;}
+function msg(t,good){const m=document.getElementById('msg');if(m)m.innerHTML=`<div class="${good?'note':'err'}">${esc(t)}</div>`;}
+
+function render(){
+  const keep={};
+  app.querySelectorAll('input[id]:not([type=file]),textarea[id],select[id]').forEach(e=>keep[e.id]=e.value);
+  app.innerHTML=(V[view.name]||V.home)();
+  for(const k in keep){const e=document.getElementById(k);if(e&&!e.dataset.fresh)e.value=keep[k];}
+  clearInterval(clockT);
+  if(view.name==='test')tick(),clockT=setInterval(tick,1000);
+}
+function go(v){view=v;app.innerHTML='';render();window.scrollTo(0,0);}
+const mmss=s=>bn(Math.floor(s/60))+':'+bn(String(s%60).padStart(2,'0'));
+const toNum=v=>Number(String(v||'').trim().replace(/[০-৯]/g,d=>'০১২৩৪৫৬৭৮৯'.indexOf(d)));
+function tick(){
+  if(!cur||cur.submitted)return;
+  const c=document.getElementById('clock');
+  if(cur.deadline){
+    const rem=Math.ceil((cur.deadline-Date.now())/1000);
+    if(rem<=0){timeUp();return;}
+    if(c){c.textContent='বাকি সময় '+mmss(rem);c.style.color=rem<=300?'var(--bad)':'';c.style.fontWeight=rem<=300?'600':'';}
+  }else if(c){const s=Math.floor((Date.now()-cur.startedAt)/1000)+(cur.spent||0);c.textContent='সময় '+mmss(s);}
+}
+async function timeUp(){
+  if(!cur||cur.submitted)return;
+  clearTimeout(saveT);clearInterval(clockT);
+  cur.submitted=true;cur.timeUp=true;cur.spent=Math.round((cur.limit||0)/1000)||cur.spent;
+  await save('tests');go({name:'result',id:cur.dept});
+}
+async function expireOld(){
+  let ch=false;
+  for(const t of D.tests)if(!t.submitted&&t.deadline&&Date.now()>t.deadline){t.submitted=true;t.timeUp=true;ch=true;}
+  if(ch)await save('tests');
+}
+
+/* ---------- পর্দাগুলো ---------- */
+const V={};
+V.home=()=>{
+  let h=`<div class="top"><h1>প্রশ্ন অনুশীলন</h1><button data-a="settings">চাবি ⚙</button></div><p class="mut">পুরনো প্রশ্নপত্রের ধাঁচে নতুন প্রশ্ন, পরীক্ষা, আর ভুলের ব্যাখ্যা।</p>`;
+  if(!KEY())h+=`<div class="note">নিজে প্রশ্ন বানাতে Gemini-র বিনামূল্যের চাবি লাগে। <button class="link" data-a="settings">কীভাবে চাবি পাবেন →</button><br>চাবি ছাড়াও নিচের তৈরি করা সেটগুলো দিয়ে পরীক্ষা দেওয়া যায়।</div>`;
+  if(sets.length){
+    h+=`<div class="card"><h2>তৈরি সেট</h2><p class="mut">প্রতিটা সেটে পাঁচ বিষয়ে ৩০টা করে, মোট ১৫০টা প্রশ্ন। একসঙ্গে পুরো ১৫০টা দিতে পারেন, আবার এক এক বিষয়ের ৩০টা আলাদা সময়ে আলাদা পরীক্ষা হিসেবেও দিতে পারেন। চাবি বা ইন্টারনেট লাগে না।</p>
+    <label for="setTime" style="margin-top:4px">পরীক্ষার সময় (মিনিট)</label><input id="setTime" inputmode="numeric" placeholder="ফাঁকা রাখলে প্রতি প্রশ্নে ১ মিনিট">
+    <p class="mut" style="margin:4px 0 6px">ফাঁকা রাখলে ৩০টা প্রশ্নে ৩০ মিনিট, পুরো সেটে ১৫০ মিনিট। নিজে লিখলে সেই সময় হবে। ০ লিখলে সময়ের বাঁধন থাকবে না। সময় শেষ হলে আর উত্তর নেওয়া হবে না।</p>`;
+    for(const s of sets){
+      h+=`<div style="border-top:1px solid var(--line);padding-top:10px;margin-top:10px"><b style="font-weight:600">${esc(s.title)}</b>`;
+      for(const part of ['all',...Object.keys(SUBJ)]){
+        const done=D.tests.filter(t=>t.set===s.id&&(t.part||'all')===part).sort((a,b)=>b.at-a.at)[0];
+        const name=part==='all'?'পুরো সেট (১৫০টা)':SUBJ[part]+' (৩০টা)';
+        h+=`<div class="item"><span>${name}${done?`<br><span class="mut">শেষবার: ${done.submitted?bn(scoreOf(done))+'/'+bn(done.qs.length)+' · '+dateOf(done.at):'চলছে'}</span>`:''}</span>${done&&!done.submitted?`<button data-a="resume" data-id="${esc(done.id)}">চালিয়ে যান</button>`:`<button class="${part==='all'?'pri':''}" data-a="startSet" data-id="${esc(s.id)}" data-part="${part}">শুরু</button>`}</div>`;
+      }
+      h+=`</div>`;
+    }
+    h+=`</div>`;
+  }
+  h+=`<h2 style="margin-top:18px">বিষয়ভিত্তিক অনুশীলন</h2>`;
+  for(const d of D.depts){
+    const t=testsOf(d.id).find(x=>x.submitted);
+    h+=`<button class="dept" data-a="open" data-id="${esc(d.id)}"><span><b>${esc(d.name)}</b><span class="mut">প্রশ্নপত্র: ${bn(papersOf(d.id).length)}টা${d.note?' · TET ধাঁচ জানা':''}</span></span><span class="mut">${t?'শেষ: '+bn(scoreOf(t))+'/'+bn(t.qs.length):''} →</span></button>`;
+  }
+  h+=`<div class="card"><label for="newDept">নতুন বিভাগের নাম</label><div class="row"><input id="newDept" placeholder="ইতিহাস" style="flex:1 1 200px"><button class="pri" data-a="addDept">যোগ করুন</button></div><div id="msg"></div></div>
+  <div class="card"><h2>অন্যকে দেওয়া / অন্য ফোনে নেওয়া</h2><p class="mut">আপনার বিভাগ আর প্রশ্নপত্র একটা ফাইলে নিয়ে অন্যকে পাঠান। তিনি নিজের অ্যাপে "ফাইল খুলুন" টিপে সেটা নেবেন।</p>
+  <div class="row"><button data-a="exportData">ফাইল বানান</button><button data-a="pickImport">ফাইল খুলুন</button><input id="impFile" type="file" accept=".json,application/json" hidden></div><div id="msg2"></div></div>`;
+  return h;
+};
+
+V.settings=()=>`<button class="link" data-a="home">← ফিরে যান</button><h1>Gemini-র চাবি</h1>
+  <div class="card"><p>প্রশ্ন বানানো আর প্রশ্নপত্র পড়ার কাজ Google-এর Gemini করে। এর জন্য একটা বিনামূল্যের চাবি (API key) লাগে, একবার বসালেই হয়।</p>
+  <ol style="padding-left:20px;margin:6px 0"><li>এই লিংক খুলুন: <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener">aistudio.google.com/app/apikey</a></li><li>নিজের Google অ্যাকাউন্টে ঢুকুন।</li><li>"Create API key" টিপুন।</li><li>যে লম্বা লেখাটা আসবে (AIza… দিয়ে শুরু), কপি করে নিচে বসান।</li></ol>
+  <label for="kin">চাবি</label><input id="kin" data-fresh="1" value="${esc(KEY())}" placeholder="AIza…" autocomplete="off">
+  <div id="msg"></div><div class="row" style="margin-top:10px"><button class="pri" data-a="saveKey">সেভ করে যাচাই করুন</button>${KEY()?'<button class="danger" data-a="delKey">চাবি মুছুন</button>':''}</div>
+  <p class="mut" style="margin-top:12px">চাবিটা শুধু এই ফোনেই থাকে। কাউকে অ্যাপ দিলে তিনি নিজের চাবি বসাবেন। আপনার চাবি কাউকে দেবেন না।</p></div>`;
+
+V.dept=()=>{
+  const d=deptOf(view.id);
+  if(!d)return `<button class="link" data-a="home">← সব বিভাগ</button><p class="mut">বিভাগটা পাওয়া যাচ্ছে না।</p>`;
+  const ps=papersOf(d.id),ts=testsOf(d.id),src=view.src||'book',style=view.style||'wb';
+  let h=`<button class="link" data-a="home">← সব বিভাগ</button>`;
+  if(view.renaming)h+=`<div class="card"><label for="rn">বিভাগের নাম</label><input id="rn" data-fresh="1" value="${esc(d.name)}">
+    <label for="rnote">কোন TET বিষয়ের ধাঁচ জানা থাকবে</label><select id="rnote" data-fresh="1"><option value="">কোনোটা নয়</option>${Object.entries(SUBJ).map(([k,v])=>`<option value="${k}" ${d.note===k?'selected':''}>${v}</option>`).join('')}</select>
+    <div class="row" style="margin-top:10px"><button class="pri" data-a="saveName">সেভ</button><button data-a="cancelName">বাতিল</button></div></div>`;
+  else h+=`<div class="top"><h1>${esc(d.name)}</h1><button class="link" data-a="rename">বদলান</button></div>`;
+  if(d.note&&NOTES[d.note])h+=`<details class="card"><summary style="cursor:pointer;font-weight:500">পুরনো TET প্রশ্নের ধাঁচ (অ্যাপে আগে থেকে দেওয়া)</summary><p class="pre">${esc(NOTES[d.note].text)}</p>${NOTES[d.note].others?`<p style="font-weight:500;margin:12px 0 4px">পাশের রাজ্যের ধাঁচ</p><p class="pre">${esc(NOTES[d.note].others)}</p>`:''}</details>`;
+  h+=`<div class="card"><h2>নতুন পরীক্ষা</h2>
+  <label>প্রশ্ন কোথা থেকে হবে</label><div class="row src">${Object.entries(SRC).map(([k,v])=>`<button class="${k===src?'on':''}" data-a="src" data-k="${k}">${v}</button>`).join('')}</div>
+  <label for="topic">টপিক ${src==='topic'?'(লিখতেই হবে)':src==='past'?'(লিখুন, অথবা পাতার ছবি দিন — অ্যাপ নিজেই টপিক বুঝে নেবে)':'(না লিখলে অ্যাপ ছবি দেখে নিজেই বুঝে নেবে)'}</label><input id="topic" placeholder="সন্ধি, পিয়াজে, শতকরা…">`;
+  if(src==='past')h+=`<div class="note">${ps.length?`আপনার ${bn(ps.length)}টা প্রশ্নপত্র থেকে এই টপিকের পুরনো প্রশ্ন খুঁজে আগে দেওয়া হবে, প্রতিটার পাশে কোথা থেকে এসেছে লেখা থাকবে। বাকিগুলো হবে এই টপিক আর আশেপাশের টপিকের নতুন প্রশ্ন।`:'এই বিভাগে এখনও কোনো প্রশ্নপত্র যোগ করা নেই, তাই পুরনো প্রশ্ন খোঁজা যাবে না। নিচে "+ প্রশ্নপত্র যোগ করুন" দিয়ে আগে PDF দিন।'}</div>`;
+  if(src!=='topic')h+=`<label for="pgFiles">${src==='past'?'বইয়ের পাতার ছবি (ইচ্ছে হলে)':'আজকের বইয়ের পাতার ছবি বা PDF'}</label><input id="pgFiles" type="file" accept="image/*,application/pdf" multiple><p class="mut" id="pgNote">${view.files?.length?bn(view.files.length)+'টা ফাইল বাছা হয়েছে':'সোজা করে, আলোতে তোলা ছবি দিন। একসঙ্গে কয়েকটা দেওয়া যাবে।'}</p>`;
+  h+=`<label>প্রশ্নের ধাঁচ</label><div class="row src">${Object.entries(STYLE).map(([k,v])=>`<button class="${k===style?'on':''}" data-a="style" data-k="${k}">${v}</button>`).join('')}</div>
+  <label for="cnt">কটা প্রশ্ন</label><select id="cnt">${[5,10,15,20,25,30,40,50].map(n=>`<option value="${n}" ${n===30?'selected':''}>${bn(n)}টা</option>`).join('')}</select>
+  <label for="tlim">পরীক্ষার সময় (মিনিট)</label><input id="tlim" inputmode="numeric" placeholder="ফাঁকা রাখলে প্রতি প্রশ্নে ১ মিনিট">
+  <p class="mut" style="margin:4px 0 0">ফাঁকা রাখলে যতটা প্রশ্ন ততো মিনিট (৩০টায় ৩০ মিনিট)। সময় শেষ হলে আর উত্তর নেওয়া হবে না, পরীক্ষা নিজে থেকেই জমা হয়ে যাবে। সময়ের বাঁধন না চাইলে ০ লিখুন।</p>`;
+  const wb=ps.filter(p=>stateOf(p)==='পশ্চিমবঙ্গ').length,use=style==='all'?ps.length:wb;
+  h+=`<p class="mut" style="margin-top:8px">${d.note?'অ্যাপে আগে থেকে দেওয়া TET ধাঁচ মেলানো হবে':'সাধারণ পরীক্ষার ধাঁচে প্রশ্ন হবে'}${use?`, সঙ্গে আপনার ${bn(use)}টা প্রশ্নপত্র`:''}।</p>
+  <div id="msg"></div><button class="pri" data-a="make" style="width:100%;margin-top:8px">প্রশ্ন বানাও</button></div>`;
+
+  h+=`<div class="card"><h2>আগের পরীক্ষা</h2>`;
+  if(!ts.length)h+=`<p class="mut">এখনও কোনো পরীক্ষা দেননি।</p>`;
+  for(const t of ts){const s=scoreOf(t);
+    h+=`<div class="item"><span><b style="font-weight:500">${esc(t.topic||'টপিক ছাড়া')}</b><br><span class="mut">${dateOf(t.at)} · ${bn(t.qs.length)}টা প্রশ্ন</span></span>
+    ${t.submitted?`<button data-a="viewRes" data-id="${esc(t.id)}"><span style="color:var(--ok)">${bn(s)}</span> / ${bn(t.qs.length)}</button>`:`<button data-a="resume" data-id="${esc(t.id)}">চালিয়ে যান</button>`}</div>`;}
+  h+=`</div><div class="card"><h2>পুরনো প্রশ্নপত্র</h2><p class="mut">"অ্যাপে দেওয়া" প্রশ্নপত্রগুলো সবার অ্যাপে আগে থেকেই আছে। নিজে আরও যোগ করলে সেগুলো শুধু এই ফোনে থাকবে।</p>`;
+  for(const p of ps)h+=`<div class="item"><span><b style="font-weight:500">${esc(p.label||'প্রশ্নপত্র')}</b><br><span class="mut">${esc(stateOf(p))} · ${p.builtin?'অ্যাপে দেওয়া':dateOf(p.at)}</span></span><span class="row"><button data-a="seePaper" data-id="${esc(p.id)}">দেখুন</button>${p.builtin?'':`<button class="danger" data-a="delPaper" data-id="${esc(p.id)}">${view.delP===p.id?'নিশ্চিত? আবার টিপুন':'মুছুন'}</button>`}</span></div>`;
+  h+=`<button class="pri" data-a="addPaper" style="width:100%;margin-top:10px">+ প্রশ্নপত্র যোগ করুন</button></div>`;
+  h+=`<div style="margin-top:24px">${view.delD?`<div class="err">"${esc(d.name)}" বিভাগ, তার প্রশ্নপত্র আর পরীক্ষাগুলো মুছে যাবে।</div><div class="row"><button class="danger" data-a="delDeptYes">হ্যাঁ, মুছে দিন</button><button data-a="delDeptNo">না</button></div>`:`<button class="danger" data-a="delDept">বিভাগটা মুছুন</button>`}</div>`;
+  return h;
+};
+
+V.paper=()=>{
+  const d=deptOf(view.id),busy=!!view.busy;
+  let h=`<button class="link" data-a="back">← ${esc(d?.name||'')}</button><h1>${view.pid?esc((view.state||'')+' '+(view.label||'')):'প্রশ্নপত্র যোগ করুন'}</h1>
+  <div class="card"><label for="pstate">কোন রাজ্যের প্রশ্নপত্র</label><select id="pstate" data-fresh="${view.fresh?1:''}">${STATES.map(s=>`<option ${s===(view.state||'পশ্চিমবঙ্গ')?'selected':''}>${esc(s)}</option>`).join('')}</select>
+  <label for="plabel">কোন বছরের / কী নাম</label><input id="plabel" placeholder="TET 2023" value="${esc(view.label||'')}" data-fresh="${view.fresh?1:''}">`;
+  if(!view.pid)h+=`<label for="ppFiles">প্রশ্নপত্রের PDF বা পাতার ছবি</label><input id="ppFiles" type="file" accept="image/*,application/pdf" multiple>
+    <p class="mut" id="ppNote">${view.pfiles?.length?bn(view.pfiles.length)+'টা ফাইল বাছা হয়েছে':'পুরো প্রশ্নপত্রের PDF দিলে অ্যাপ শুধু এই বিভাগের প্রশ্নগুলো তুলে নেবে।'}</p>
+    <button data-a="readPaper">${busy?'পড়ছি…':'ফাইল থেকে প্রশ্ন পড়ো'}</button>${busy?` <button data-a="stopRead">থামান</button>`:''}<p class="mut" id="rdNote"></p>`;
+  h+=`<label for="ptext">প্রশ্নপত্রের লেখা ${view.pid?'':'(পড়া হলে এখানে আসবে — ভুল থাকলে ঠিক করে নিন)'}</label>
+  <textarea id="ptext" rows="14" data-fresh="${view.fresh?1:''}" ${view.builtin?'readonly':''}>${esc(view.text||'')}</textarea>
+  ${view.builtin?'<p class="mut">এটা অ্যাপে আগে থেকে দেওয়া প্রশ্নপত্র — স্ক্যান থেকে পড়া লেখা, তাই কিছু অক্ষর এলোমেলো থাকতে পারে। প্রশ্ন বানানোর সময় অ্যাপ নিজেই ঠিকটা বুঝে নেয়।</p></div>':'<div id="msg"></div><button class="pri" data-a="savePaper" style="width:100%;margin-top:10px">সেভ করুন</button></div>'}`;
+  view.fresh=false;return h;
+};
+
+V.make=()=>{
+  const g=gen||{done:0,total:1};
+  return `<h1>প্রশ্ন বানাচ্ছি…</h1><p class="mut">${esc(deptOf(view.id)?.name||'')}${view.topic?' · '+esc(view.topic):''}</p>
+  <div class="card"><div class="prog"><i style="width:${Math.round(100*g.done/g.total)}%"></i></div>
+  <p><b style="font-weight:600">${bn(g.done)} / ${bn(g.total)}</b> প্রশ্ন তৈরি</p><p class="mut">${esc(g.msg||'Gemini পাতা পড়ছে আর প্রশ্ন সাজাচ্ছে।')}</p>
+  ${g.err?`<div class="err">${esc(g.err)}</div><div class="row"><button data-a="back">ফিরে যান</button>${g.done?`<button class="pri" data-a="startPartial">যা তৈরি হয়েছে তাই দিয়ে শুরু</button>`:''}</div>`:`<button data-a="stopGen">থামান</button>`}</div>`;
+};
+
+V.test=()=>{
+  const i=view.i||0,q=cur.qs[i],n=cur.qs.length,done=cur.ans.filter(a=>a!=null).length;
+  return `<div class="tbar"><button class="link" data-a="exitTest">← বেরোন</button><span id="clock"></span><span>${bn(done)}/${bn(n)} উত্তর</span></div>
+  <div class="card"><div class="mut">${esc(q.s?SUBJ[q.s]:cur.deptName)}${cur.topic&&!cur.set?' · '+esc(cur.topic):''} · প্রশ্ন ${bn(i+1)} / ${bn(n)}</div>${q.src?`<span class="tag n" style="margin-top:4px">পুরনো প্রশ্ন: ${esc(q.src)}</span>`:''}${q.p?`<details style="margin:6px 0"><summary style="cursor:pointer;color:var(--acc)">অনুচ্ছেদটা পড়ুন</summary><p class="pre">${esc(q.p)}</p></details>`:''}<p class="qt">${esc(q.q)}</p>
+  ${q.o.map((o,k)=>`<button class="opt ${cur.ans[i]===k?'sel':''}" data-a="pick" data-k="${k}"><span class="bub">${L[k]}</span><span>${esc(o)}</span></button>`).join('')}</div>
+  <div class="row" style="justify-content:space-between"><button data-a="prev">← আগের</button><button class="pri" data-a="next">${i<n-1?'পরের →':'শেষ প্রশ্ন'}</button></div>
+  <div class="grid">${cur.qs.map((_,j)=>`<button class="num ${cur.ans[j]!=null?'done':''} ${j===i?'now':''}" data-a="jump" data-j="${j}" aria-label="প্রশ্ন ${j+1}">${bn(j+1)}</button>`).join('')}</div>
+  <div class="card">${view.conf?`<p>${bn(n-done)}টা প্রশ্নের উত্তর দেওয়া হয়নি। তবুও জমা দেবেন?</p><div class="row"><button class="pri" data-a="submitYes">হ্যাঁ, জমা দিন</button><button data-a="submitNo">না</button></div>`:`<button class="pri" data-a="submit" style="width:100%">পরীক্ষা জমা দিন</button>`}${cur.deadline?'<p class="mut" style="margin:8px 0 0">মাঝপথে বেরিয়ে গেলেও ঘড়ি চলতে থাকবে, আসল পরীক্ষার মতো।</p>':''}</div>`;
+};
+
+V.result=()=>{
+  const t=cur,n=t.qs.length,s=scoreOf(t),skip=t.ans.filter(a=>a==null).length,w=n-s-skip,only=view.only;
+  let h=`<button class="link" data-a="back">← ফিরে যান</button>
+  <div class="card"><p class="mut">${esc(t.topic||t.deptName)} · ${dateOf(t.at)}</p><div class="big">${bn(s)} <span style="font-size:26px;color:var(--mut)">/ ${bn(n)}</span></div>
+  <div class="bar"><i class="g" style="width:${100*s/n}%"></i><i class="r" style="width:${100*w/n}%"></i></div>
+  ${t.qs.some(q=>q.src)?`<p class="mut" style="margin:0 0 6px">পুরনো প্রশ্নপত্র থেকে ${bn(t.qs.filter(q=>q.src).length)}টা, নতুন ${bn(t.qs.filter(q=>!q.src).length)}টা</p>`:''}${t.timeUp?`<div class="err" style="margin:0 0 8px">সময় শেষ — পরীক্ষা নিজে থেকে জমা হয়েছে। ${bn(skip)}টা প্রশ্নের উত্তর দেওয়া হয়নি।</div>`:''}${t.limit?`<p class="mut" style="margin:0 0 6px">সময় দেওয়া ছিল ${bn(Math.round(t.limit/60000))} মিনিট</p>`:''}<span class="tag g">ঠিক ${bn(s)}</span><span class="tag r">ভুল ${bn(w)}</span>${skip?`<span class="tag n">উত্তর দেননি ${bn(skip)}</span>`:''}`;
+  if(t.qs.some(q=>q.s)){
+    h+=`<table class="sub" style="margin-top:10px">`;
+    for(const k of Object.keys(SUBJ)){const idx=t.qs.map((q,i)=>q.s===k?i:-1).filter(i=>i>=0);if(!idx.length)continue;
+      const ok=idx.filter(i=>t.ans[i]===t.qs[i].a).length,sk=idx.filter(i=>t.ans[i]==null).length;
+      h+=`<tr><td>${SUBJ[k]}</td><td class="n"><span style="color:var(--ok)">${bn(ok)} ঠিক</span> · <span style="color:var(--bad)">${bn(idx.length-ok-sk)} ভুল</span>${sk?` · ${bn(sk)} বাদ`:''}</td></tr>`;}
+    h+=`</table><p class="mut" style="margin:8px 0 0">পাশ নম্বর ৬০% — ১৫০-এ ৯০।</p>`;
+  }
+  h+=`</div><div class="row"><button class="${only?'':'pri'}" data-a="showAll">সব প্রশ্ন</button><button class="${only?'pri':''}" data-a="showWrong">শুধু ভুলগুলো</button></div>`;
+  t.qs.forEach((q,i)=>{
+    const a=t.ans[i],ok=a===q.a;if(only&&ok)return;
+    const open=!ok||view.open?.[i];
+    h+=`<div class="card res ${ok?'ok':'bad'}"><div class="mut">প্রশ্ন ${bn(i+1)}${q.s?' · '+SUBJ[q.s]:''}${q.src?' · পুরনো: '+esc(q.src):''} · <span style="color:${ok?'var(--ok)':'var(--bad)'};font-weight:600">${ok?'ঠিক':a==null?'উত্তর দেননি':'ভুল'}</span></div>
+    <p class="qt">${esc(q.q)}</p>
+    ${a!=null&&!ok?`<p class="ans" style="color:var(--bad)">আপনার উত্তর: ${L[a]}) ${esc(q.o[a])}</p>`:''}
+    <p class="ans" style="color:var(--ok);font-weight:500">ঠিক উত্তর: ${L[q.a]}) ${esc(q.o[q.a])}</p>
+    ${open?`<div class="ex">${esc(q.e)}</div>`:''}
+    ${view.rc===i?`<p class="mut">আবার যাচাই করছি…</p>`:''}${view.rcMsg?.[i]?`<div class="note">${esc(view.rcMsg[i])}</div>`:''}
+    <div class="row" style="margin-top:6px">${ok?`<button class="link" data-a="toggleEx" data-i="${i}">${open?'ব্যাখ্যা লুকান':'ব্যাখ্যা দেখুন'}</button>`:''}${KEY()?`<button class="link" data-a="recheck" data-i="${i}">উত্তর ভুল মনে হচ্ছে? আবার যাচাই করুন</button>`:''}</div></div>`;
+  });
+  return h;
+};
+
+/* ---------- Gemini-কে বলার লেখা ---------- */
+function pastText(id,style,limit=60000){
+  let out='';
+  const ps=papersOf(id).filter(p=>style==='all'||stateOf(p)==='পশ্চিমবঙ্গ').sort((a,b)=>(stateOf(a)==='পশ্চিমবঙ্গ'?0:1)-(stateOf(b)==='পশ্চিমবঙ্গ'?0:1));
+  for(const p of ps){const add=`\n--- ${stateOf(p)}: ${p.label||'প্রশ্নপত্র'} ---\n${p.text}\n`;if(out.length+add.length>limit)continue;out+=add;}
+  return out;
+}
+function genPrompt(d,topic,src,n,hasImg,made,style){
+  const past=src==='past'?'':pastText(d.id,style),N=d.note&&NOTES[d.note],note=N?N.text:'',others=N&&style==='all'?N.others||'':'';
+  const srcLine=src==='book'?'Make every question ONLY from the content of the attached textbook/study pages.'
+    :src==='mix'?'Use the attached textbook pages as the main source, AND also add questions from your own general knowledge of this topic that go beyond those pages (about half and half).'
+    :src==='past'?`Make questions on this topic AND on the closely related neighbouring topics of the syllabus (for example, for Piaget also Vygotsky, Bruner and stages of cognitive development; for সন্ধি also সমাস and বর্ণবিশ্লেষণ) — about half on the topic itself, half on its neighbours.${hasImg?' Use the attached pages too.':''}`
+    :'No pages are attached. Make questions on this topic from your own knowledge, at exam level.';
+  return `You make multiple-choice practice questions for a candidate preparing for the West Bengal Primary TET (Teacher Eligibility Test, classes I-V).
+Department (subject): ${d.name}
+Today's topic: ${topic||'(not given — take it from the attached pages)'}
+${hasImg?'Attached: photos/PDF of the textbook or study pages for today.':''}
+Source rule: ${srcLine}
+${note?`\nHOW WEST BENGAL TET QUESTIONS IN THIS SUBJECT LOOK (notes from the 2013, 2017, 2023 and 2026 papers) — follow this style, mix of question types and difficulty:\n${note}\n`:''}
+${others?`\nHOW NEIGHBOURING STATES' TET PAPERS IN THIS SUBJECT LOOK (Assam 2023, Odisha 2025, Jharkhand 2026) — also use these kinds of questions:\n${others}\n`:''}
+${past?`\nPAST QUESTION PAPERS the candidate added (each block labelled with its state; papers of other states may be in Hindi or English — use them for the kinds of questions, not for language):\n<<<${past}>>>\n`:''}
+${made.length?'Already in this test — do NOT repeat or closely copy:\n'+made.map((q,i)=>`${i+1}. ${q.q.slice(0,90)}`).join('\n')+'\n':''}
+Make exactly ${n} NEW questions. Do not copy any past question word for word.
+Rules:
+- Exactly 4 options each and exactly one correct option.
+- Language: English questions for an English subject; Bengali for everything else. Never Hindi.
+- Work out each answer yourself and check it twice; for arithmetic redo the calculation. The answer key MUST be correct.
+- "e" is an explanation in simple, plain Bengali: why the correct option is right; for maths every step with the actual numbers (ধাপ ১, ধাপ ২ …); then one line on why the most tempting wrong option is wrong. 2 to 6 short sentences.
+Reply with ONLY a JSON array: [{"q":"প্রশ্ন","o":["বিকল্প ১","বিকল্প ২","বিকল্প ৩","বিকল্প ৪"],"a":1,"e":"ব্যাখ্যা"}] — "a" is the 0-based index of the correct option.`;
+}
+function findPrompt(d,topic,max){
+  return `Below are past TET question papers that a candidate saved for the subject "${d.name}". Each block starts with its state and year.
+<<<${pastText(d.id,'all',150000)}>>>
+
+Find the questions in these papers that are about the topic "${topic}" or very closely related to it (at most ${max}). Do not invent questions; take only questions that really appear above.
+For each one found, give:
+- "q" and "o": the question and its 4 options. If printed in Bengali keep them as printed; if printed in another language translate them into Bengali (for an English-language subject keep English). Drop the option letters.
+- "a": 0-based index of the correct option — use the printed answer if the paper gives one, otherwise solve it carefully yourself.
+- "e": a short explanation in simple, plain Bengali (for maths every step with the numbers).
+- "src": where it came from, like "পশ্চিমবঙ্গ TET 2023" or "ঝাড়খণ্ড TET 2026", taken from the block header.
+Reply with ONLY a JSON array: [{"q":"…","o":["…","…","…","…"],"a":0,"e":"…","src":"…"}]. If nothing matches, reply [].`;
+}
+function clean(arr){
+  if(arr&&!Array.isArray(arr))arr=arr.questions||Object.values(arr).find(Array.isArray);
+  if(!Array.isArray(arr))return [];
+  const out=[];
+  for(const x of arr){
+    if(!x||typeof x.q!=='string'||!Array.isArray(x.o)||x.o.length!==4)continue;
+    const a=Number(x.a);if(!Number.isInteger(a)||a<0||a>3)continue;
+    const opts=x.o.map(String),idx=[0,1,2,3];
+    for(let i=3;i>0;i--){const j=Math.floor(Math.random()*(i+1));[idx[i],idx[j]]=[idx[j],idx[i]];}
+    const q={q:x.q.trim(),o:idx.map(k=>opts[k]),a:idx.indexOf(a),e:String(x.e||'').trim()};
+    if(x.src)q.src=String(x.src).slice(0,60);
+    out.push(q);
+  }
+  return out;
+}
+
+async function generate(){
+  const d=deptOf(view.id),total=view.count,files=view.files||[];
+  gen={done:0,total,qs:[],ctl:new AbortController()};render();
+  const sig={signal:gen.ctl.signal};
+  let parts0=[];
+  try{
+    if(files.length&&view.src!=='topic'){gen.msg='ছবি/PDF তৈরি করছি…';render();parts0=await fileParts(files);}
+  }catch(e){gen.err='ফাইলটা পড়া গেল না।';render();return;}
+  try{
+    if(!view.topic&&parts0.length){
+      gen.msg='পাতাগুলো দেখে টপিক বুঝছি…';render();
+      const t=await gem([...parts0,{text:`These are textbook/study pages for the West Bengal Primary TET subject "${d.name}". What topic do they cover? Reply with only the topic name in Bengali (English for an English-language subject), 2 to 6 words, nothing else.`}],sig);
+      view.topic=t.trim().split('\n')[0].replace(/^["'“”]+|["'“”।.]+$/g,'').slice(0,60);render();
+    }
+    if(view.src==='past'){
+      gen.msg=`পুরনো প্রশ্নপত্রে "${view.topic}"-এর প্রশ্ন খুঁজছি…`;render();
+      const old=clean(await gem([{text:findPrompt(d,view.topic,total)}],{json:true,...sig})).slice(0,total);
+      gen.qs.push(...old);gen.done=gen.qs.length;gen.found=old.length;render();
+    }
+  }catch(e){gen.err=errMsg(e);render();return;}
+  const left=total-gen.qs.length,nb=Math.max(1,Math.ceil(left/10)),per=Math.ceil(left/nb);
+  for(let b=0;gen.qs.length<total;b++){
+    const n=Math.min(per,total-gen.qs.length);
+    gen.msg=`${gen.found!=null?`পুরনো প্রশ্ন পাওয়া গেল ${bn(gen.found)}টা। `:''}ধাপ ${bn(b+1)}: ${bn(n)}টা নতুন প্রশ্ন বানাচ্ছি… (এক-দু মিনিট লাগতে পারে)`;render();
+    let got;
+    try{got=clean(await gem([...parts0,{text:genPrompt(d,view.topic,view.src,n,parts0.length>0,gen.qs,view.style)}],{json:true,...sig}));}
+    catch(e){gen.err=errMsg(e);render();return;}
+    if(!got.length){gen.err='এই ধাপে কোনো প্রশ্ন আসেনি। আবার চেষ্টা করুন।';render();return;}
+    got.forEach(q=>delete q.src);
+    gen.qs.push(...got.slice(0,total-gen.qs.length));gen.done=gen.qs.length;render();
+  }
+  await startTest(gen.qs);
+}
+async function startTest(qs){
+  const d=deptOf(view.id);
+  cur={id:'t'+uid(),dept:d.id,deptName:d.name,topic:view.topic||'',at:Date.now(),qs,ans:qs.map(()=>null),submitted:false,spent:0,startedAt:Date.now()};
+  if(view.tlim>0){cur.limit=view.tlim*60000;cur.deadline=Date.now()+cur.limit;}
+  gen=null;D.tests.push(cur);await save('tests');
+  go({name:'test',id:d.id,i:0});
+}
+function persist(){clearTimeout(saveT);saveT=setTimeout(()=>save('tests'),500);}
+
+async function readPaper(){
+  const d=deptOf(view.id),files=view.pfiles||[];
+  if(!files.length){msg('আগে প্রশ্নপত্রের PDF বা ছবি বাছুন।');return;}
+  view.text=document.getElementById('ptext')?.value||'';
+  view.busy=true;view.ctl=new AbortController();render();
+  const note=t=>{const n=document.getElementById('rdNote');if(n)n.textContent=t;};
+  let base=view.text?view.text+'\n\n':'';
+  try{
+    const groups=[];let cur=[],size=0;
+    for(const f of files){if(cur.length&&(size+f.size>14e6||cur.length>=8)){groups.push(cur);cur=[];size=0;}cur.push(f);size+=f.size;}
+    if(cur.length)groups.push(cur);
+    for(let i=0;i<groups.length;i++){
+      note(`পড়ছি: ${bn(i+1)} / ${bn(groups.length)} ভাগ… বড় PDF-এ কয়েক মিনিট লাগতে পারে।`);
+      const parts=await fileParts(groups[i]);
+      const t=await gem([...parts,{text:`These files are a past exam question paper (it may contain several subjects, and may print each question in both English and Bengali). Copy out ONLY the questions that belong to the subject "${d.name}". Copy each one exactly as printed, in its original language (if a question is printed in both English and Bengali, keep the Bengali one; for an English-language subject keep the English), keep the question numbers and all options (A/B/C/D). If an answer is marked or an answer key is printed, add a line "উত্তর: …" after that question. Ignore advertisements, page headers and footers. Write nothing else. If no question of this subject is present, write only: NONE`}],{signal:view.ctl.signal});
+      if(!/^\s*NONE\s*$/.test(t))base+=t.trim()+'\n\n';
+      view.text=base;const ta=document.getElementById('ptext');if(ta)ta.value=base;
+    }
+    view.busy=false;render();
+    msg(base.trim()?'পড়া শেষ। লেখাটা একবার মিলিয়ে নিয়ে "সেভ করুন" টিপুন।':'এই ফাইলে এই বিভাগের কোনো প্রশ্ন পাওয়া গেল না।',!!base.trim());
+  }catch(e){view.busy=false;view.text=document.getElementById('ptext')?.value||base;render();msg(errMsg(e));}
+}
+async function recheck(i){
+  const q=cur.qs[i];view.rc=i;view.rcMsg=view.rcMsg||{};delete view.rcMsg[i];render();
+  try{
+    const r=await gem([{text:`Check this exam multiple-choice question very carefully. Solve it yourself step by step (redo any arithmetic) and decide which option is truly correct.
+Subject: ${q.s?SUBJ[q.s]:cur.deptName}
+${q.p?'Passage: '+q.p+'\n':''}Question: ${q.q}
+Options: ${q.o.map((o,k)=>`${k}) ${o}`).join(' | ')}
+The stored answer is option ${q.a}.
+Reply with ONLY JSON: {"a": <0-3 index of the truly correct option>, "e": "<explanation in simple plain Bengali; for maths every step with the actual numbers>"}`}],{json:true});
+    const a=Number(r?.a);if(!Number.isInteger(a)||a<0||a>3)throw {code:'badjson'};
+    const changed=a!==q.a;q.a=a;if(r.e)q.e=String(r.e);
+    view.rcMsg[i]=changed?'যাচাই হল: আগের উত্তরটা ভুল ছিল, ঠিক করে দেওয়া হয়েছে। নম্বরও নতুন করে গোনা হয়েছে।':'যাচাই হল: উত্তর একই আছে।';
+    if(changed)await save('tests');
+  }catch(e){view.rcMsg[i]=errMsg(e);}
+  view.rc=null;render();
+}
+
+/* ---------- বোতামের কাজ ---------- */
+const A={
+  home:()=>go({name:'home'}),
+  settings:()=>go({name:'settings'}),
+  saveKey:async()=>{
+    const k=document.getElementById('kin').value.trim();
+    if(!/^AIza[\w-]{20,}$/.test(k)){msg('চাবিটা ঠিক মনে হচ্ছে না। AIza দিয়ে শুরু হওয়া পুরো লেখাটা কপি করুন।');return;}
+    try{localStorage.setItem('gkey',k);localStorage.removeItem('gmodels');localStorage.removeItem('gmodel');}catch(e){}
+    msg('যাচাই করছি…',true);
+    try{await gem([{text:'Reply with the single word OK.'}]);msg('চাবি কাজ করছে। এখন প্রশ্ন বানাতে পারবেন।',true);}
+    catch(e){msg(errMsg(e));}
+  },
+  delKey:()=>{try{localStorage.removeItem('gkey');}catch(e){}go({name:'settings'});},
+  open:b=>go({name:'dept',id:b.dataset.id}),
+  back:()=>{if(view.ctl)view.ctl.abort();if(cur?.set||!view.id)go({name:'home'});else go({name:'dept',id:view.id});},
+  addDept:async()=>{
+    const i=document.getElementById('newDept'),name=i.value.trim();
+    if(!name){msg('বিভাগের নাম লিখুন।');return;}
+    if(D.depts.some(d=>d.name===name)){msg('এই নামে বিভাগ আগেই আছে।');return;}
+    D.depts.push({id:uid(),name,note:'',at:Date.now()});await save('depts');i.value='';render();
+  },
+  rename:()=>{view.renaming=true;render();},
+  cancelName:()=>{view.renaming=false;render();},
+  saveName:async()=>{const d=deptOf(view.id),n=document.getElementById('rn').value.trim();if(!n)return;d.name=n;d.note=document.getElementById('rnote').value;await save('depts');view.renaming=false;render();},
+  src:b=>{view.src=b.dataset.k;render();},
+  style:b=>{view.style=b.dataset.k;render();},
+  make:()=>{
+    const topic=document.getElementById('topic').value.trim(),count=Number(document.getElementById('cnt').value),src=view.src||'book',tRaw=document.getElementById('tlim').value.trim(),tlim=tRaw?toNum(tRaw):count;
+    if(!Number.isFinite(tlim)||tlim<0||tlim>600){msg('সময় মিনিটে লিখুন — যেমন ৩০। সময়ের বাঁধন না চাইলে ০।');return;}
+    if(!KEY()){msg(errMsg({code:'nokey'}));return;}
+    if(src==='topic'&&!topic){msg('"শুধু টপিক থেকে" বাছলে টপিক লিখতে হবে।');return;}
+    if(src==='past'&&!papersOf(view.id).length){msg('এই বিভাগে এখনও কোনো প্রশ্নপত্র যোগ করা নেই। আগে "+ প্রশ্নপত্র যোগ করুন" দিয়ে PDF দিন।');return;}
+    if(src==='past'&&!topic&&!(view.files||[]).length){msg('টপিক লিখুন, অথবা বইয়ের পাতার ছবি দিন।');return;}
+    if((src==='book'||src==='mix')&&!(view.files||[]).length){msg('বইয়ের পাতার ছবি বা PDF দিন, অথবা "শুধু টপিক থেকে" বাছুন।');return;}
+    view={name:'make',id:view.id,topic,count,src,tlim,style:view.style||'wb',files:src==='topic'?[]:(view.files||[])};render();generate();
+  },
+  stopGen:()=>gen?.ctl.abort(),
+  startPartial:()=>startTest(gen.qs),
+  addPaper:()=>{if(!KEY()){msg(errMsg({code:'nokey'}));return;}go({name:'paper',id:view.id,fresh:true});},
+  seePaper:b=>{const p=papersOf(view.id).find(x=>x.id===b.dataset.id);go({name:'paper',id:view.id,pid:p.id,builtin:!!p.builtin,label:p.label,state:stateOf(p),text:p.text,fresh:true});},
+  delPaper:async b=>{const id=b.dataset.id;if(view.delP!==id){view.delP=id;render();return;}view.delP=null;D.papers=D.papers.filter(p=>p.id!==id);await save('papers');render();},
+  readPaper:()=>{if(!view.busy)readPaper();},
+  stopRead:()=>view.ctl?.abort(),
+  savePaper:async()=>{
+    const label=document.getElementById('plabel').value.trim(),text=document.getElementById('ptext').value.trim(),state=document.getElementById('pstate').value;
+    if(!text){msg('প্রশ্নপত্রের লেখা খালি। আগে ফাইল থেকে পড়ুন বা লিখে দিন।');return;}
+    if(view.pid){const p=D.papers.find(x=>x.id===view.pid);Object.assign(p,{label,text,state});}
+    else D.papers.push({id:uid(),dept:view.id,label,state,text:text.slice(0,80000),at:Date.now()});
+    await save('papers');go({name:'dept',id:view.id});
+  },
+  delDept:()=>{view.delD=true;render();},
+  delDeptNo:()=>{view.delD=false;render();},
+  delDeptYes:async()=>{const id=view.id;D.depts=D.depts.filter(d=>d.id!==id);D.papers=D.papers.filter(p=>p.dept!==id);D.tests=D.tests.filter(t=>t.dept!==id);await save('depts','papers','tests');go({name:'home'});},
+  startSet:async b=>{
+    const s=sets.find(x=>x.id===b.dataset.id);
+    let data;try{data=await (await fetch(s.file)).json();}catch(e){alert('সেটটা খোলা গেল না। ইন্টারনেট চালু করে আবার চেষ্টা করুন।');return;}
+    const part=b.dataset.part||'all';
+    const qs=data.qs.filter(q=>part==='all'||q.s===part).map(q=>({...q}));
+    const raw=document.getElementById('setTime')?.value.trim();
+    const tl=raw?toNum(raw):qs.length;
+    if(!Number.isFinite(tl)||tl<0||tl>600){const m=document.getElementById('setTime');if(m){m.focus();m.value='';}return;}
+    const title=s.title+(part==='all'?'':' · '+SUBJ[part]);
+    cur={id:'t'+uid(),set:s.id,part,dept:null,deptName:title,topic:title,at:Date.now(),qs,ans:qs.map(()=>null),submitted:false,spent:0,startedAt:Date.now()};
+    if(tl>0){cur.limit=tl*60000;cur.deadline=Date.now()+cur.limit;}
+    D.tests.push(cur);await save('tests');go({name:'test',i:0});
+  },
+  resume:async b=>{cur=D.tests.find(x=>x.id===b.dataset.id);if(cur.deadline&&Date.now()>cur.deadline){await timeUp();return;}cur.startedAt=Date.now();go({name:'test',id:cur.dept,i:Math.max(0,cur.ans.findIndex(a=>a==null))});},
+  viewRes:b=>{cur=D.tests.find(x=>x.id===b.dataset.id);go({name:'result',id:cur.dept});},
+  pick:b=>{if(cur.submitted)return;if(cur.deadline&&Date.now()>cur.deadline){timeUp();return;}cur.ans[view.i||0]=Number(b.dataset.k);persist();render();},
+  prev:()=>{if((view.i||0)>0){view.i--;render();window.scrollTo(0,0);}},
+  next:()=>{if((view.i||0)<cur.qs.length-1){view.i=(view.i||0)+1;render();window.scrollTo(0,0);}},
+  jump:b=>{view.i=Number(b.dataset.j);render();window.scrollTo(0,0);},
+  exitTest:async()=>{cur.spent=(cur.spent||0)+Math.floor((Date.now()-cur.startedAt)/1000);clearTimeout(saveT);await save('tests');if(cur.set||!cur.dept)go({name:'home'});else go({name:'dept',id:cur.dept});},
+  submit:()=>{if(cur.ans.some(a=>a==null)){view.conf=true;render();}else A.submitYes();},
+  submitNo:()=>{view.conf=false;render();},
+  submitYes:async()=>{clearTimeout(saveT);cur.submitted=true;cur.spent=(cur.spent||0)+Math.floor((Date.now()-cur.startedAt)/1000);await save('tests');go({name:'result',id:cur.dept});},
+  showAll:()=>{view.only=false;render();},
+  showWrong:()=>{view.only=true;render();},
+  toggleEx:b=>{const i=b.dataset.i;view.open=view.open||{};view.open[i]=!view.open[i];render();},
+  recheck:b=>{if(view.rc==null)recheck(Number(b.dataset.i));},
+  exportData:()=>{
+    const data={app:'prosno-anushilon',v:1,at:Date.now(),depts:D.depts,papers:D.papers};
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));
+    a.download='prosno-anushilon-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove();
+    const m=document.getElementById('msg2');if(m)m.innerHTML='<div class="note">ফাইলটা ফোনের Download-এ সেভ হয়েছে। WhatsApp-এ পাঠাতে পারেন।</div>';
+  },
+  pickImport:()=>document.getElementById('impFile').click(),
+};
+async function importFile(f){
+  const m=document.getElementById('msg2');
+  try{
+    const d=JSON.parse(await f.text());if(d.app!=='prosno-anushilon')throw 0;
+    let nd=0,np=0;
+    for(const x of d.depts||[]){let mine=D.depts.find(y=>y.name===x.name);if(!mine){mine={...x,id:uid()};D.depts.push(mine);nd++;}x._to=mine.id;}
+    for(const p of d.papers||[]){const to=(d.depts||[]).find(x=>x.id===p.dept)?._to;if(!to)continue;if(D.papers.some(q=>q.dept===to&&q.text===p.text))continue;D.papers.push({...p,id:uid(),dept:to});np++;}
+    await save('depts','papers');render();
+    const m2=document.getElementById('msg2');if(m2)m2.innerHTML=`<div class="note">নেওয়া হল: নতুন বিভাগ ${bn(nd)}টা, প্রশ্নপত্র ${bn(np)}টা।</div>`;
+  }catch(e){if(m)m.innerHTML='<div class="err">এই ফাইলটা এই অ্যাপের নয়, বা নষ্ট হয়ে গেছে।</div>';}
+}
+app.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&A[b.dataset.a]){e.preventDefault();A[b.dataset.a](b);}});
+app.addEventListener('change',e=>{
+  const t=e.target;
+  if(t.id==='pgFiles'){view.files=[...t.files];const n=document.getElementById('pgNote');if(n)n.textContent=bn(view.files.length)+'টা ফাইল বাছা হয়েছে';}
+  if(t.id==='ppFiles'){view.pfiles=[...t.files];const n=document.getElementById('ppNote');if(n)n.textContent=bn(view.pfiles.length)+'টা ফাইল বাছা হয়েছে';}
+  if(t.id==='impFile'&&t.files[0])importFile(t.files[0]);
+});
+
+/* ---------- শুরু ---------- */
+(async()=>{
+  try{
+    idb=await openDB();
+    D.depts=(await dget('depts'))||null;D.papers=(await dget('papers'))||[];D.tests=(await dget('tests'))||[];
+    if(!D.depts){D.depts=Object.entries(SUBJ).map(([k,v],i)=>({id:k,name:v,note:k,at:i}));await save('depts');}
+    try{navigator.storage?.persist?.();}catch(e){}
+  }catch(e){app.innerHTML='<h1>প্রশ্ন অনুশীলন</h1><div class="err">এই ব্রাউজারে তথ্য রাখা যাচ্ছে না। Chrome-এ খুলুন (Incognito নয়)।</div>';return;}
+  try{sets=(await (await fetch('sets/index.json',{cache:'no-cache'})).json()).sets||[];}catch(e){sets=[];}
+  try{BANK=(await (await fetch('bank/papers.json',{cache:'no-cache'})).json()).papers||[];}catch(e){BANK=[];}
+  await expireOld();
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&view.name==='test')tick();});
+  render();
+  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+})();
+}
+</script>
+</body></html>
