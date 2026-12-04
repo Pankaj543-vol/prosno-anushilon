@@ -1,5 +1,5 @@
 // ইন্টারনেট থাকলে সবসময় নতুন সংস্করণ আনে; না থাকলে শেষ জমা রাখা কপি দেখায়।
-const CACHE = 'prosno-v6';
+const CACHE = 'prosno-v7';
 const SHELL = ['./', 'index.html', 'notes.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'sets/index.json', 'sets/set1.json', 'bank/papers.json'];
 
 self.addEventListener('install', e => {
