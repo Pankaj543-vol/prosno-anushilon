@@ -258,7 +258,7 @@ V.settings=()=>`<button class="link" data-a="home">← ফিরে যান</b
   <ol style="padding-left:20px;margin:6px 0"><li>এই লিংক খুলুন: <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener">aistudio.google.com/app/apikey</a></li><li>নিজের Google অ্যাকাউন্টে ঢুকুন।</li><li>"Create API key" টিপুন।</li><li>যে লম্বা লেখাটা আসবে (AQ. বা AIza… দিয়ে শুরু), কপি করে নিচে বসান।</li></ol>
   <label for="kin">চাবি</label><input id="kin" data-fresh="1" value="${esc(KEY())}" placeholder="AQ.… বা AIza…" autocomplete="off">
   <div id="msg"></div><div class="row" style="margin-top:10px"><button class="pri" data-a="saveKey">সেভ করে যাচাই করুন</button>${KEY()?'<button class="danger" data-a="delKey">চাবি মুছুন</button>':''}</div>
-  <p class="mut" style="margin-top:12px">চাবিটা শুধু এই ফোনেই থাকে। কাউকে অ্যাপ দিলে তিনি নিজের চাবি বসাবেন। আপনার চাবি কাউকে দেবেন না।</p></div>`;
+  <p class="mut" style="margin-top:12px">অ্যাপের সংস্করণ: ৯ · চাবিটা শুধু এই ফোনেই থাকে। কাউকে অ্যাপ দিলে তিনি নিজের চাবি বসাবেন। আপনার চাবি কাউকে দেবেন না।</p></div>`;
 
 V.dept=()=>{
   const d=deptOf(view.id);
@@ -618,7 +618,7 @@ app.addEventListener('change',e=>{
   await expireOld();
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&view.name==='test')tick();});
   render();
-  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{});
   window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEvt=e;if(view.name==='home')render();});
   window.addEventListener('appinstalled',()=>{instEvt=null;try{localStorage.setItem('installed','1');}catch(e){}if(view.name==='home')render();});
 })();
