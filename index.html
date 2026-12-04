@@ -168,6 +168,8 @@ function errMsg(e){
 }
 
 /* ---------- সাহায্যকারী ---------- */
+let instEvt=null;
+const installed=()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true||localStorage.getItem('installed')==='1';}catch(e){return false;}};
 let view={name:'home'},cur=null,gen=null,saveT=null,clockT=null,sets=[],BANK=[];
 const deptOf=id=>D.depts.find(d=>d.id===id);
 const papersOf=id=>{const d=deptOf(id);const own=D.papers.filter(p=>p.dept===id).sort((a,b)=>(b.at||0)-(a.at||0));const bi=d&&d.note?BANK.filter(p=>p.subj===d.note).map(p=>({...p,dept:id,builtin:true})):[];return [...own,...bi];};
@@ -214,6 +216,7 @@ async function expireOld(){
 const V={};
 V.home=()=>{
   let h=`<div class="top"><h1>প্রশ্ন অনুশীলন</h1><button data-a="settings">চাবি ⚙</button></div><p class="mut">পুরনো প্রশ্নপত্রের ধাঁচে নতুন প্রশ্ন, পরীক্ষা, আর ভুলের ব্যাখ্যা।</p>`;
+  if(!installed())h+=`<div class="card" style="display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;border:2px solid var(--acc)"><span><b style="font-weight:600">ফোনে অ্যাপ হিসেবে বসান</b><br><span class="mut">হোম স্ক্রিনে আইকন বসবে, ইন্টারনেট ছাড়াও খুলবে।</span></span><button class="pri" data-a="install">ইনস্টল করুন</button>${view.instHelp?`<div class="note" style="width:100%;margin:0">${/iphone|ipad/i.test(navigator.userAgent)?'Safari-তে নিচের শেয়ার বোতাম (□↑) টিপুন, তারপর <b>Add to Home Screen</b> টিপুন।':'Chrome-এর উপরে ডানদিকের তিনটে বিন্দু (⋮) টিপুন, তারপর <b>Add to Home screen</b> বা <b>Install app</b> টিপুন। তালিকায় না থাকলে পাতাটা একবার বন্ধ করে আবার খুলে দেখুন।'}</div>`:''}</div>`;
   if(!KEY())h+=`<div class="note">নিজে প্রশ্ন বানাতে Gemini-র বিনামূল্যের চাবি লাগে। <button class="link" data-a="settings">কীভাবে চাবি পাবেন →</button><br>চাবি ছাড়াও নিচের তৈরি করা সেটগুলো দিয়ে পরীক্ষা দেওয়া যায়।</div>`;
   if(sets.length){
     h+=`<div class="card"><h2>তৈরি সেট</h2><p class="mut">প্রতিটা সেটে পাঁচ বিষয়ে ৩০টা করে, মোট ১৫০টা প্রশ্ন। একসঙ্গে পুরো ১৫০টা দিতে পারেন, আবার এক এক বিষয়ের ৩০টা আলাদা সময়ে আলাদা পরীক্ষা হিসেবেও দিতে পারেন। চাবি বা ইন্টারনেট লাগে না।</p>
@@ -485,6 +488,10 @@ Reply with ONLY JSON: {"a": <0-3 index of the truly correct option>, "e": "<expl
 /* ---------- বোতামের কাজ ---------- */
 const A={
   home:()=>go({name:'home'}),
+  install:async()=>{
+    if(instEvt){instEvt.prompt();const r=await instEvt.userChoice.catch(()=>null);instEvt=null;if(r?.outcome==='accepted'){try{localStorage.setItem('installed','1');}catch(e){}}render();return;}
+    view.instHelp=true;render();
+  },
   settings:()=>go({name:'settings'}),
   saveKey:async()=>{
     const k=document.getElementById('kin').value.trim();
@@ -603,6 +610,8 @@ app.addEventListener('change',e=>{
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&view.name==='test')tick();});
   render();
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+  window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEvt=e;if(view.name==='home')render();});
+  window.addEventListener('appinstalled',()=>{instEvt=null;try{localStorage.setItem('installed','1');}catch(e){}if(view.name==='home')render();});
 })();
 }
 </script>
