@@ -85,9 +85,9 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 
 /* ---------- Gemini ---------- */
 const KEY=()=>{try{return localStorage.getItem('gkey')||'';}catch(e){return '';}};
-const MODEL_FALLBACK=['gemini-2.5-flash','gemini-flash-latest','gemini-2.0-flash'];
+const MODEL_FALLBACK=['gemini-2.5-flash','gemini-flash-latest','gemini-2.0-flash','gemini-2.5-flash-lite','gemini-flash-lite-latest'];
 async function modelList(){
-  try{const c=JSON.parse(localStorage.getItem('gmodels')||'null');if(c&&Date.now()-c.at<7*864e5)return c.list;}catch(e){}
+  try{const c=JSON.parse(localStorage.getItem('gmodels2')||'null');if(c&&Date.now()-c.at<7*864e5)return c.list;}catch(e){}
   let list=[];
   try{
     const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200',{headers:{'x-goog-api-key':KEY()}});
@@ -99,7 +99,7 @@ async function modelList(){
     list=ok;
   }catch(e){}
   for(const m of MODEL_FALLBACK)if(!list.includes(m))list.push(m);
-  try{localStorage.setItem('gmodels',JSON.stringify({at:Date.now(),list}));}catch(e){}
+  try{localStorage.setItem('gmodels2',JSON.stringify({at:Date.now(),list}));}catch(e){}
   return list;
 }
 function parseJSON(t){
@@ -109,31 +109,39 @@ function parseJSON(t){
   const s=(a>=0&&(a<c||c<0))?t.slice(a,b+1):t.slice(c,d+1);
   try{return JSON.parse(s);}catch(e){throw {code:'badjson'};}
 }
-async function gem(parts,{json=false,signal}={}){
+const sleep=(ms,signal)=>new Promise((res,rej)=>{const t=setTimeout(res,ms);signal?.addEventListener('abort',()=>{clearTimeout(t);rej({code:'cancelled'});},{once:true});});
+async function gem(parts,{json=false,signal,onWait}={}){
   if(!KEY())throw {code:'nokey'};
-  let last=null;
+  let last=null,busy=false;
   const good=localStorage.getItem('gmodel');
   let models=await modelList();if(good&&models.includes(good))models=[good,...models.filter(m=>m!==good)];
   for(const model of models){
-    let r,j;
-    try{
-      r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,{method:'POST',signal,headers:{'Content-Type':'application/json','x-goog-api-key':KEY()},
-        body:JSON.stringify({contents:[{role:'user',parts}],generationConfig:json?{responseMimeType:'application/json',temperature:0.8}:{temperature:0.1}})});
-      j=await r.json().catch(()=>({}));
-    }catch(e){if(e.name==='AbortError')throw {code:'cancelled'};throw {code:'net'};}
-    if(r.ok){
-      const t=(j.candidates?.[0]?.content?.parts||[]).filter(p=>!p.thought).map(p=>p.text||'').join('');
-      if(!t)throw {code:'empty'};
-      try{localStorage.setItem('gmodel',model);}catch(e){}
-      return json?parseJSON(t):t;
+    for(let attempt=0;attempt<2;attempt++){
+      let r,j;
+      try{
+        r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,{method:'POST',signal,headers:{'Content-Type':'application/json','x-goog-api-key':KEY()},
+          body:JSON.stringify({contents:[{role:'user',parts}],generationConfig:json?{responseMimeType:'application/json',temperature:0.8}:{temperature:0.1}})});
+        j=await r.json().catch(()=>({}));
+      }catch(e){if(e.name==='AbortError'||e.code==='cancelled')throw {code:'cancelled'};throw {code:'net'};}
+      if(r.ok){
+        const t=(j.candidates?.[0]?.content?.parts||[]).filter(p=>!p.thought).map(p=>p.text||'').join('');
+        if(!t)throw {code:'empty'};
+        try{localStorage.setItem('gmodel',model);}catch(e){}
+        return json?parseJSON(t):t;
+      }
+      const msg=j?.error?.message||'';
+      if(r.status===400&&/api key/i.test(msg))throw {code:'badkey'};
+      if(r.status===401||(r.status===403&&/api key|permission|credential/i.test(msg)&&!/model/i.test(msg)))throw {code:'badkey'};
+      if(r.status===503||r.status===500||r.status===502||r.status===504||/high demand|overloaded|unavailable/i.test(msg)){
+        busy=true;last={code:'busy'};
+        if(attempt===0){onWait?.();await sleep(4000,signal);continue;}
+        break;
+      }
+      if(r.status===404||(r.status===429&&/limit: 0|free_tier.*0/i.test(msg))||r.status===403){last=busy?{code:'busy'}:{code:'model'};break;}
+      if(r.status===429)throw {code:'quota'};
+      if(r.status===413||/too large|payload/i.test(msg))throw {code:'big'};
+      throw {code:'api',message:msg};
     }
-    const msg=j?.error?.message||'';
-    if(r.status===400&&/api key/i.test(msg))throw {code:'badkey'};
-    if(r.status===403&&/api key|permission/i.test(msg)&&!/model/i.test(msg))throw {code:'badkey'};
-    if(r.status===404||(r.status===429&&/limit: 0|free_tier.*0/i.test(msg))||r.status===403){last={code:'model'};continue;}
-    if(r.status===429)throw {code:'quota'};
-    if(r.status===413||/too large|payload/i.test(msg))throw {code:'big'};
-    throw {code:'api',message:msg};
   }
   throw last||{code:'api'};
 }
@@ -159,6 +167,7 @@ function errMsg(e){
   return ({nokey:'আগে Gemini-র চাবি বসান। উপরের "চাবি" বোতাম টিপুন।',
     badkey:'Gemini-র চাবিটা কাজ করছে না। চাবিটা আবার কপি করে বসান।',
     quota:'আজকের বিনামূল্যের সীমা শেষ, বা খুব তাড়াতাড়ি অনেকবার চাওয়া হয়েছে। এক মিনিট পরে, না হলে কাল আবার চেষ্টা করুন।',
+    busy:'Google-এর Gemini এখন খুব ব্যস্ত, তাই উত্তর দিতে পারছে না। এটা আপনার বা অ্যাপের ভুল নয় — কয়েক মিনিট পরে আবার চেষ্টা করুন।',
     model:'আপনার চাবিতে কোনো Gemini মডেল চালানো যাচ্ছে না। AI Studio-তে নতুন চাবি বানিয়ে দেখুন।',
     big:'ফাইলটা খুব বড়। কম পাতার PDF বা কম ছবি দিন।',
     net:'ইন্টারনেট সংযোগ নেই, বা Gemini-তে পৌঁছনো যাচ্ছে না।',
@@ -407,7 +416,7 @@ function clean(arr){
 async function generate(){
   const d=deptOf(view.id),total=view.count,files=view.files||[];
   gen={done:0,total,qs:[],ctl:new AbortController()};render();
-  const sig={signal:gen.ctl.signal};
+  const sig={signal:gen.ctl.signal,onWait:()=>{gen.msg='Gemini এখন ব্যস্ত, কয়েক সেকেন্ড অপেক্ষা করে আবার চেষ্টা করছি…';render();}};
   let parts0=[];
   try{
     if(files.length&&view.src!=='topic'){gen.msg='ছবি/PDF তৈরি করছি…';render();parts0=await fileParts(files);}
@@ -496,10 +505,10 @@ const A={
   saveKey:async()=>{
     const k=document.getElementById('kin').value.replace(/\s+/g,'');
     if(!/^(AIza[\w-]{20,}|AQ\.[\w.\-]{20,})$/.test(k)){msg('চাবিটা ঠিক মনে হচ্ছে না। AQ. বা AIza দিয়ে শুরু হওয়া পুরো লেখাটা, ফাঁকা জায়গা ছাড়া, কপি করুন।');return;}
-    try{localStorage.setItem('gkey',k);localStorage.removeItem('gmodels');localStorage.removeItem('gmodel');}catch(e){}
+    try{localStorage.setItem('gkey',k);localStorage.removeItem('gmodels2');localStorage.removeItem('gmodel');}catch(e){}
     msg('যাচাই করছি…',true);
-    try{await gem([{text:'Reply with the single word OK.'}]);msg('চাবি কাজ করছে। এখন প্রশ্ন বানাতে পারবেন।',true);}
-    catch(e){msg(errMsg(e));}
+    try{await gem([{text:'Reply with the single word OK.'}],{onWait:()=>msg('Gemini ব্যস্ত, একটু অপেক্ষা করে আবার চেষ্টা করছি…',true)});msg('চাবি কাজ করছে। এখন প্রশ্ন বানাতে পারবেন।',true);}
+    catch(e){if(e.code==='busy')msg('চাবি ঠিক আছে, সেভ হয়ে গেছে। তবে Google-এর Gemini এই মুহূর্তে খুব ব্যস্ত — কয়েক মিনিট পরে প্রশ্ন বানাবেন।',true);else msg(errMsg(e));}
   },
   delKey:()=>{try{localStorage.removeItem('gkey');}catch(e){}go({name:'settings'});},
   open:b=>go({name:'dept',id:b.dataset.id}),
