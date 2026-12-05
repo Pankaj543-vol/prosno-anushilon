@@ -50,6 +50,7 @@ a{color:var(--acc)}
 .big{font-size:46px;font-weight:700;line-height:1}
 .bar{display:flex;height:14px;border-radius:99px;overflow:hidden;margin:12px 0;background:var(--line)}
 .bar .g{background:var(--ok)}.bar .r{background:var(--bad)}
+.vote{padding:4px 10px;font-size:15px}.vote.on{background:var(--okbg);border-color:var(--ok);color:var(--ok)}.vote.on.bad{background:var(--badbg);border-color:var(--bad);color:var(--bad)}
 .tag{display:inline-block;border-radius:8px;padding:2px 10px;font-size:15px;font-weight:500;margin:2px 4px 2px 0}
 .tag.g{background:var(--okbg);color:var(--ok)}.tag.r{background:var(--badbg);color:var(--bad)}.tag.n{background:var(--line);color:var(--ink)}
 .res.ok{border-left:5px solid var(--ok)}.res.bad{border-left:5px solid var(--bad)}
@@ -80,18 +81,22 @@ let idb=null;
 function openDB(){return new Promise((res,rej)=>{const r=indexedDB.open('prosno',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
 function dget(k){return new Promise((res,rej)=>{const t=idb.transaction('kv').objectStore('kv').get(k);t.onsuccess=()=>res(t.result);t.onerror=()=>rej(t.error);});}
 function dset(k,v){return new Promise((res,rej)=>{const tx=idb.transaction('kv','readwrite');tx.objectStore('kv').put(v,k);tx.oncomplete=()=>res();tx.onerror=()=>rej(tx.error);});}
-let D={depts:[],papers:[],tests:[]};
+let D={depts:[],papers:[],tests:[],fb:{}};
 async function save(...keys){for(const k of keys)await dset(k,D[k]);}
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 
 /* ---------- Gemini ---------- */
-const KEY=()=>{try{return localStorage.getItem('gkey')||'';}catch(e){return '';}};
+const LS=k=>{try{return localStorage.getItem(k)||'';}catch(e){return '';}};
+const KEY=()=>LS('gkey'),KEY2=()=>LS('gkey2'),CKEY=()=>LS('ckey'),CMODEL=()=>LS('cmodel')||'haiku',VERIFY=()=>LS('verify')==='1';
+const hasAI=()=>!!(KEY()||KEY2()||CKEY());
+const LEVEL=window.LEVEL_RULES||{};
+let lastAI='';
 const MODEL_FALLBACK=['gemini-2.5-flash','gemini-flash-latest','gemini-2.0-flash','gemini-2.5-flash-lite','gemini-flash-lite-latest'];
-async function modelList(){
+async function modelList(key=KEY()){
   try{const c=JSON.parse(localStorage.getItem('gmodels2')||'null');if(c&&Date.now()-c.at<7*864e5)return c.list;}catch(e){}
   let list=[];
   try{
-    const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200',{headers:{'x-goog-api-key':KEY()}});
+    const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200',{headers:{'x-goog-api-key':key}});
     const j=await r.json();
     const ok=(j.models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')).map(m=>m.name.replace('models/',''))
       .filter(n=>/gemini/.test(n)&&/flash/.test(n)&&!/(image|tts|audio|live|embed|exp|lite|thinking|robot|computer|8b)/.test(n));
@@ -111,16 +116,16 @@ function parseJSON(t){
   try{return JSON.parse(s);}catch(e){throw {code:'badjson'};}
 }
 const sleep=(ms,signal)=>new Promise((res,rej)=>{const t=setTimeout(res,ms);signal?.addEventListener('abort',()=>{clearTimeout(t);rej({code:'cancelled'});},{once:true});});
-async function gem(parts,{json=false,signal,onWait}={}){
-  if(!KEY())throw {code:'nokey'};
+async function gem(parts,{json=false,signal,onWait,key=KEY()}={}){
+  if(!key)throw {code:'nokey'};
   let last=null,busy=false;
   const good=localStorage.getItem('gmodel');
-  let models=await modelList();if(good&&models.includes(good))models=[good,...models.filter(m=>m!==good)];
+  let models=await modelList(key);if(good&&models.includes(good))models=[good,...models.filter(m=>m!==good)];
   for(const model of models){
     for(let attempt=0;attempt<2;attempt++){
       let r,j;
       try{
-        r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,{method:'POST',signal,headers:{'Content-Type':'application/json','x-goog-api-key':KEY()},
+        r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,{method:'POST',signal,headers:{'Content-Type':'application/json','x-goog-api-key':key},
           body:JSON.stringify({contents:[{role:'user',parts}],generationConfig:json?{responseMimeType:'application/json',temperature:0.8}:{temperature:0.1}})});
         j=await r.json().catch(()=>({}));
       }catch(e){if(e.name==='AbortError'||e.code==='cancelled')throw {code:'cancelled'};throw {code:'net'};}
@@ -128,6 +133,7 @@ async function gem(parts,{json=false,signal,onWait}={}){
         const t=(j.candidates?.[0]?.content?.parts||[]).filter(p=>!p.thought).map(p=>p.text||'').join('');
         if(!t)throw {code:'empty'};
         try{localStorage.setItem('gmodel',model);}catch(e){}
+        lastAI='Gemini ('+model+')';
         return json?parseJSON(t):t;
       }
       const msg=j?.error?.message||'';
@@ -145,6 +151,60 @@ async function gem(parts,{json=false,signal,onWait}={}){
     }
   }
   throw last||{code:'api'};
+}
+/* ---------- Claude (ইচ্ছা হলে, টাকা লাগে) ---------- */
+const CMODELS={haiku:['claude-haiku-5-5','Claude Haiku'],sonnet:['claude-sonnet-5-5','Claude Sonnet']};
+async function cla(parts,{json=false,signal,onWait,key=CKEY()}={}){
+  if(!key)throw {code:'nokey'};
+  const content=parts.map(p=>p.text!=null?{type:'text',text:p.text}
+    :p.inline_data.mime_type==='application/pdf'?{type:'document',source:{type:'base64',media_type:'application/pdf',data:p.inline_data.data}}
+    :{type:'image',source:{type:'base64',media_type:p.inline_data.mime_type,data:p.inline_data.data}});
+  const [model,label]=CMODELS[CMODEL()]||CMODELS.haiku;
+  for(let attempt=0;attempt<2;attempt++){
+    let r,j;
+    try{
+      r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',signal,headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+        body:JSON.stringify({model,max_tokens:16000,messages:[{role:'user',content}]})});
+      j=await r.json().catch(()=>({}));
+    }catch(e){if(e.name==='AbortError'||e.code==='cancelled')throw {code:'cancelled'};throw {code:'net'};}
+    if(r.ok){
+      const t=(j.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('');
+      if(!t)throw {code:'empty'};
+      lastAI=label;
+      return json?parseJSON(t):t;
+    }
+    const m=j?.error?.message||'',ty=j?.error?.type||'';
+    if(r.status===401||ty==='authentication_error')throw {code:'cbadkey'};
+    if(/credit balance|billing|purchase credits/i.test(m))throw {code:'nocredit'};
+    if(r.status===403||ty==='permission_error')throw {code:'cbadkey'};
+    if(r.status===529||r.status>=500||ty==='overloaded_error'){if(attempt===0){onWait?.();await sleep(4000,signal);continue;}throw {code:'busy'};}
+    if(r.status===429)throw {code:'quota'};
+    if(r.status===413||ty==='request_too_large')throw {code:'big'};
+    if(r.status===404)throw {code:'cmodel'};
+    throw {code:'api',message:m};
+  }
+  throw {code:'busy'};
+}
+/* আগে Gemini চাবি ১, তারপর চাবি ২, তারপর Claude — যেটা কাজ করে */
+const SWITCH=['quota','busy','model','badkey','cbadkey','nocredit','cmodel'];
+async function ai(parts,opts={}){
+  const tries=[];
+  if(KEY())tries.push(['Gemini চাবি ১',p=>gem(p,{...opts,key:KEY()})]);
+  if(KEY2())tries.push(['Gemini চাবি ২',p=>gem(p,{...opts,key:KEY2()})]);
+  if(CKEY())tries.push(['Claude চাবি',p=>cla(p,{...opts,key:CKEY()})]);
+  if(!tries.length)throw {code:'nokey'};
+  const fails=[];
+  for(let i=0;i<tries.length;i++){
+    const [name,fn]=tries[i];
+    try{return await fn(parts);}
+    catch(e){
+      if(!SWITCH.includes(e.code))throw e;
+      fails.push([name,e.code]);
+      if(i<tries.length-1)opts.onSwitch?.(tries[i+1][0]);
+    }
+  }
+  if(fails.length===1)throw {code:fails[0][1]};
+  throw {code:'allfail',fails};
 }
 const toB64=b=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]);r.onerror=rej;r.readAsDataURL(b);});
 async function shrink(file){
@@ -164,8 +224,13 @@ async function fileParts(files){
   }
   return out;
 }
+const SHORT={quota:'আজকের সীমা শেষ',busy:'ব্যস্ত',model:'মডেল চলছে না',badkey:'চাবি ভুল',cbadkey:'চাবি ভুল',nocredit:'টাকা শেষ',cmodel:'মডেল পাওয়া যাচ্ছে না'};
 function errMsg(e){
-  return ({nokey:'আগে Gemini-র চাবি বসান। উপরের "চাবি" বোতাম টিপুন।',
+  if(e?.code==='allfail')return 'সব চাবি চেষ্টা করা হল, কোনোটাই এখন কাজ করছে না — '+e.fails.map(([n,c])=>n+': '+(SHORT[c]||c)).join('; ')+'। পরে আবার চেষ্টা করুন।';
+  return ({nokey:'আগে অন্তত একটা চাবি বসান। উপরের "চাবি" বোতাম টিপুন।',
+    cbadkey:'Claude-এর চাবিটা কাজ করছে না। console.anthropic.com থেকে চাবিটা আবার কপি করে বসান।',
+    nocredit:'Claude চাবিতে টাকা (credit) শেষ। console.anthropic.com-এ Billing-এ গিয়ে টাকা ভরুন।',
+    cmodel:'বাছা Claude মডেলটা এই চাবিতে চলছে না। চাবির পাতায় অন্য মডেল বাছুন।',
     badkey:'Gemini-র চাবিটা কাজ করছে না। চাবিটা আবার কপি করে বসান।',
     quota:'আজকের বিনামূল্যের সীমা শেষ, বা খুব তাড়াতাড়ি অনেকবার চাওয়া হয়েছে। এক মিনিট পরে, না হলে কাল আবার চেষ্টা করুন।',
     busy:'Google-এর Gemini এখন খুব ব্যস্ত, তাই উত্তর দিতে পারছে না। এটা আপনার বা অ্যাপের ভুল নয় — কয়েক মিনিট পরে আবার চেষ্টা করুন।',
@@ -249,7 +314,7 @@ const V={};
 V.home=()=>{
   let h=`<div class="top"><h1>প্রশ্ন অনুশীলন</h1><button data-a="settings">চাবি ⚙</button></div><p class="mut">পুরনো প্রশ্নপত্রের ধাঁচে নতুন প্রশ্ন, পরীক্ষা, আর ভুলের ব্যাখ্যা।</p>`;
   if(!installed())h+=`<div class="card" style="display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;border:2px solid var(--acc)"><span><b style="font-weight:600">ফোনে অ্যাপ হিসেবে বসান</b><br><span class="mut">হোম স্ক্রিনে আইকন বসবে, ইন্টারনেট ছাড়াও খুলবে।</span></span><button class="pri" data-a="install">ইনস্টল করুন</button>${view.instHelp?`<div class="note" style="width:100%;margin:0">${/iphone|ipad/i.test(navigator.userAgent)?'Safari-তে নিচের শেয়ার বোতাম (□↑) টিপুন, তারপর <b>Add to Home Screen</b> টিপুন।':'Chrome-এর উপরে ডানদিকের তিনটে বিন্দু (⋮) টিপুন, তারপর <b>Add to Home screen</b> বা <b>Install app</b> টিপুন। তালিকায় না থাকলে পাতাটা একবার বন্ধ করে আবার খুলে দেখুন।'}</div>`:''}</div>`;
-  if(!KEY())h+=`<div class="note">নিজে প্রশ্ন বানাতে Gemini-র বিনামূল্যের চাবি লাগে। <button class="link" data-a="settings">কীভাবে চাবি পাবেন →</button><br>চাবি ছাড়াও নিচের তৈরি করা সেটগুলো দিয়ে পরীক্ষা দেওয়া যায়।</div>`;
+  if(!hasAI())h+=`<div class="note">নিজে প্রশ্ন বানাতে Gemini-র বিনামূল্যের চাবি লাগে। <button class="link" data-a="settings">কীভাবে চাবি পাবেন →</button><br>চাবি ছাড়াও নিচের তৈরি করা সেটগুলো দিয়ে পরীক্ষা দেওয়া যায়।</div>`;
   if(sets.length){
     h+=`<div class="card"><h2>তৈরি সেট</h2><p class="mut">প্রতিটা সেটে পাঁচ বিষয়ে ৩০টা করে, মোট ১৫০টা প্রশ্ন। একসঙ্গে পুরো ১৫০টা দিতে পারেন, আবার এক এক বিষয়ের ৩০টা আলাদা সময়ে আলাদা পরীক্ষা হিসেবেও দিতে পারেন। চাবি বা ইন্টারনেট লাগে না।</p>
     <label for="setTime" style="margin-top:4px">পরীক্ষার সময় (মিনিট)</label><input id="setTime" inputmode="numeric" placeholder="ফাঁকা রাখলে প্রতি প্রশ্নে ১ মিনিট">
@@ -276,12 +341,25 @@ V.home=()=>{
   return h;
 };
 
-V.settings=()=>`<button class="link" data-a="home">← ফিরে যান</button><h1>Gemini-র চাবি</h1>
-  <div class="card"><p>প্রশ্ন বানানো আর প্রশ্নপত্র পড়ার কাজ Google-এর Gemini করে। এর জন্য একটা বিনামূল্যের চাবি (API key) লাগে, একবার বসালেই হয়।</p>
+V.settings=()=>`<button class="link" data-a="home">← ফিরে যান</button><h1>চাবি ও সেটিংস</h1>
+  <div class="card"><h2>১. Gemini-র চাবি (বিনামূল্যে)</h2><p>প্রশ্ন বানানো আর প্রশ্নপত্র পড়ার কাজ প্রথমে Google-এর Gemini করে। এর জন্য একটা বিনামূল্যের চাবি (API key) লাগে, একবার বসালেই হয়।</p>
   <ol style="padding-left:20px;margin:6px 0"><li>এই লিংক খুলুন: <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener">aistudio.google.com/app/apikey</a></li><li>নিজের Google অ্যাকাউন্টে ঢুকুন।</li><li>"Create API key" টিপুন।</li><li>যে লম্বা লেখাটা আসবে (AQ. বা AIza… দিয়ে শুরু), কপি করে নিচে বসান।</li></ol>
-  <label for="kin">চাবি</label><input id="kin" data-fresh="1" value="${esc(KEY())}" placeholder="AQ.… বা AIza…" autocomplete="off">
-  <div id="msg"></div><div class="row" style="margin-top:10px"><button class="pri" data-a="saveKey">সেভ করে যাচাই করুন</button>${KEY()?'<button class="danger" data-a="delKey">চাবি মুছুন</button>':''}</div>
-  <p class="mut" style="margin-top:12px">অ্যাপের সংস্করণ: ১০ · চাবিটা শুধু এই ফোনেই থাকে। কাউকে অ্যাপ দিলে তিনি নিজের চাবি বসাবেন। আপনার চাবি কাউকে দেবেন না।</p></div>`;
+  <label for="kin">চাবি ১</label><input id="kin" data-fresh="1" value="${esc(KEY())}" placeholder="AQ.… বা AIza…" autocomplete="off">
+  <div id="msg"></div><div class="row" style="margin-top:10px"><button class="pri" data-a="saveKey" data-n="1">সেভ করে যাচাই করুন</button>${KEY()?'<button class="danger" data-a="delKey" data-k="gkey">মুছুন</button>':''}</div></div>
+
+  <div class="card"><h2>২. দ্বিতীয় Gemini চাবি (ইচ্ছা হলে, বিনামূল্যে)</h2><p class="mut">অন্য একটা Google অ্যাকাউন্ট থেকে ওপরের মতো করে আরেকটা চাবি বানিয়ে এখানে বসান। প্রথম চাবির সেদিনের সীমা শেষ হলে বা Gemini ব্যস্ত থাকলে অ্যাপ নিজে থেকে এটা ব্যবহার করবে।</p>
+  <label for="kin2">চাবি ২</label><input id="kin2" data-fresh="1" value="${esc(KEY2())}" placeholder="AQ.… বা AIza…" autocomplete="off">
+  <div id="msg_2"></div><div class="row" style="margin-top:10px"><button class="pri" data-a="saveKey" data-n="2">সেভ করে যাচাই করুন</button>${KEY2()?'<button class="danger" data-a="delKey" data-k="gkey2">মুছুন</button>':''}</div></div>
+
+  <div class="card"><h2>৩. Claude-এর চাবি (ইচ্ছা হলে, টাকা লাগে)</h2><p class="mut">দুটো Gemini চাবিই কাজ না করলে তবেই অ্যাপ Claude ব্যবহার করবে। চাবি পাবেন <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a> থেকে (sk-ant- দিয়ে শুরু)। এখানে বিনামূল্যের সুবিধা নেই — Billing-এ গিয়ে কমপক্ষে $5 (প্রায় ₹৪৫০) ভরতে হয়। ফোনের Claude অ্যাপের সদস্যপদ দিয়ে এটা চলে না।</p>
+  <label for="ckin">Claude চাবি</label><input id="ckin" data-fresh="1" value="${esc(CKEY())}" placeholder="sk-ant-…" autocomplete="off">
+  <label>কোন Claude</label><div class="row src"><button class="${CMODEL()==='haiku'?'on':''}" data-a="cmodel" data-k="haiku">Haiku — সস্তা (৩০ প্রশ্নে আন্দাজ ₹১)</button><button class="${CMODEL()==='sonnet'?'on':''}" data-a="cmodel" data-k="sonnet">Sonnet — বেশি ভালো (৩০ প্রশ্নে আন্দাজ ₹২০)</button></div>
+  <div id="msg_c"></div><div class="row" style="margin-top:10px"><button class="pri" data-a="saveCKey">সেভ করে যাচাই করুন</button>${CKEY()?'<button class="danger" data-a="delKey" data-k="ckey">মুছুন</button>':''}</div></div>
+
+  <div class="card"><h2>৪. বানানোর পরে আরেকবার যাচাই</h2>
+  <label style="display:flex;gap:10px;align-items:flex-start;font-weight:400"><input type="checkbox" id="verify" data-a="verify" ${VERIFY()?'checked':''} style="width:22px;height:22px;margin-top:2px;flex:none"><span>চালু থাকলে প্রতিটা প্রশ্ন বানানোর পরে AI আবার মিলিয়ে দেখবে — মান TET-এর মতো কিনা, ঠিক উত্তর একটাই কিনা, অঙ্কের উত্তর নতুন করে কষে মিলছে কিনা। খারাপ প্রশ্ন বাদ দিয়ে নতুন বানাবে।<br><span class="mut">সময় প্রায় দ্বিগুণ লাগবে, বিনামূল্যের দৈনিক সীমাও তাড়াতাড়ি ফুরোবে।</span></span></label></div>
+
+  <p class="mut" style="margin-top:12px">অ্যাপের সংস্করণ: ১১ · চাবিগুলো শুধু এই ফোনেই থাকে। কাউকে অ্যাপ দিলে তিনি নিজের চাবি বসাবেন। আপনার চাবি কাউকে দেবেন না — বিশেষ করে Claude চাবি, ওতে আপনার টাকা খরচ হয়।</p>`;
 
 V.dept=()=>{
   const d=deptOf(view.id);
@@ -336,7 +414,7 @@ V.make=()=>{
   const g=gen||{done:0,total:1};
   return `<h1>প্রশ্ন বানাচ্ছি…</h1><p class="mut">${esc(deptOf(view.id)?.name||'')}${view.topic?' · '+esc(view.topic):''}</p>
   <div class="card"><div class="prog"><i style="width:${Math.round(100*g.done/g.total)}%"></i></div>
-  <p><b style="font-weight:600">${bn(g.done)} / ${bn(g.total)}</b> প্রশ্ন তৈরি</p><p class="mut">${esc(g.msg||'Gemini পাতা পড়ছে আর প্রশ্ন সাজাচ্ছে।')}</p>
+  <p><b style="font-weight:600">${bn(g.done)} / ${bn(g.total)}</b> প্রশ্ন তৈরি</p><p class="mut">${esc(g.msg||'AI পাতা পড়ছে আর প্রশ্ন সাজাচ্ছে।')}</p>
   ${g.err?`<div class="err">${esc(g.err)}</div><div class="row"><button data-a="back">ফিরে যান</button>${g.done?`<button class="pri" data-a="startPartial">যা তৈরি হয়েছে তাই দিয়ে শুরু</button>`:''}</div>`:`<button data-a="stopGen">থামান</button>`}</div>`;
 };
 
@@ -355,7 +433,7 @@ V.result=()=>{
   let h=`<button class="link" data-a="back">← ফিরে যান</button>
   <div class="card"><p class="mut">${esc(t.topic||t.deptName)} · ${dateOf(t.at)}</p><div class="big">${bn(s)} <span style="font-size:26px;color:var(--mut)">/ ${bn(n)}</span></div>
   <div class="bar"><i class="g" style="width:${100*s/n}%"></i><i class="r" style="width:${100*w/n}%"></i></div>
-  ${t.qs.some(q=>q.src)?`<p class="mut" style="margin:0 0 6px">পুরনো প্রশ্নপত্র থেকে ${bn(t.qs.filter(q=>q.src).length)}টা, নতুন ${bn(t.qs.filter(q=>!q.src).length)}টা</p>`:''}${t.timeUp?`<div class="err" style="margin:0 0 8px">সময় শেষ — পরীক্ষা নিজে থেকে জমা হয়েছে। ${bn(skip)}টা প্রশ্নের উত্তর দেওয়া হয়নি।</div>`:''}${t.limit?`<p class="mut" style="margin:0 0 6px">সময় দেওয়া ছিল ${bn(Math.round(t.limit/60000))} মিনিট</p>`:''}<span class="tag g">ঠিক ${bn(s)}</span><span class="tag r">ভুল ${bn(w)}</span>${skip?`<span class="tag n">উত্তর দেননি ${bn(skip)}</span>`:''}`;
+  ${t.qs.some(q=>q.src)?`<p class="mut" style="margin:0 0 6px">পুরনো প্রশ্নপত্র থেকে ${bn(t.qs.filter(q=>q.src).length)}টা, নতুন ${bn(t.qs.filter(q=>!q.src).length)}টা</p>`:''}${t.timeUp?`<div class="err" style="margin:0 0 8px">সময় শেষ — পরীক্ষা নিজে থেকে জমা হয়েছে। ${bn(skip)}টা প্রশ্নের উত্তর দেওয়া হয়নি।</div>`:''}${t.limit?`<p class="mut" style="margin:0 0 6px">সময় দেওয়া ছিল ${bn(Math.round(t.limit/60000))} মিনিট</p>`:''}${t.maker?.length?`<p class="mut" style="margin:0 0 6px">প্রশ্ন বানিয়েছে: ${esc(t.maker.join(', '))}${t.verified?` · আবার যাচাই করা হয়েছে (বাদ ${bn(t.dropped||0)}টা, উত্তর ঠিক করা ${bn(t.fixed||0)}টা)`:''}</p>`:''}<span class="tag g">ঠিক ${bn(s)}</span><span class="tag r">ভুল ${bn(w)}</span>${skip?`<span class="tag n">উত্তর দেননি ${bn(skip)}</span>`:''}`;
   if(t.qs.some(q=>q.s)){
     h+=`<table class="sub" style="margin-top:10px">`;
     for(const k of Object.keys(SUBJ)){const idx=t.qs.map((q,i)=>q.s===k?i:-1).filter(i=>i>=0);if(!idx.length)continue;
@@ -373,7 +451,7 @@ V.result=()=>{
     <p class="ans" style="color:var(--ok);font-weight:500">ঠিক উত্তর: ${L[q.a]}) ${esc(q.o[q.a])}</p>
     ${open?`<div class="ex">${esc(q.e)}</div>`:''}
     ${view.rc===i?`<p class="mut">আবার যাচাই করছি…</p>`:''}${view.rcMsg?.[i]?`<div class="note">${esc(view.rcMsg[i])}</div>`:''}
-    <div class="row" style="margin-top:6px">${ok?`<button class="link" data-a="toggleEx" data-i="${i}">${open?'ব্যাখ্যা লুকান':'ব্যাখ্যা দেখুন'}</button>`:''}${KEY()?`<button class="link" data-a="recheck" data-i="${i}">উত্তর ভুল মনে হচ্ছে? আবার যাচাই করুন</button>`:''}</div></div>`;
+    <div class="row" style="margin-top:6px">${t.set?'':`<button class="vote ${q.fb==='up'?'on':''}" data-a="vote" data-v="up" data-i="${i}">👍 ভালো প্রশ্ন</button><button class="vote ${q.fb==='down'?'on bad':''}" data-a="vote" data-v="down" data-i="${i}">👎 মানের নয়</button>`}${ok?`<button class="link" data-a="toggleEx" data-i="${i}">${open?'ব্যাখ্যা লুকান':'ব্যাখ্যা দেখুন'}</button>`:''}${hasAI()?`<button class="link" data-a="recheck" data-i="${i}">উত্তর ভুল মনে হচ্ছে? আবার যাচাই করুন</button>`:''}</div></div>`;
   });
   return h;
 };
@@ -385,28 +463,66 @@ function pastText(id,style,limit=60000){
   for(const p of ps){const add=`\n--- ${stateOf(p)}: ${p.label||'প্রশ্নপত্র'} ---\n${p.text}\n`;if(out.length+add.length>limit)continue;out+=add;}
   return out;
 }
+/* প্রশ্নপত্রের লেখা ভেঙে আলাদা আলাদা প্রশ্ন, তারপর টপিকের সঙ্গে সবচেয়ে বেশি মেলে এমনগুলো বাছাই */
+const QSPLIT=/(?:^|\n)\s*(?:\d{1,3}|[০-৯]{1,3})\s*[.।)]\s/;
+function pastChunks(id,style){
+  const out=[];
+  for(const p of papersOf(id)){
+    if(style!=='all'&&stateOf(p)!=='পশ্চিমবঙ্গ')continue;
+    for(const c of String(p.text||'').split(QSPLIT).slice(1)){const t=c.trim().replace(/\n{2,}/g,'\n');if(t.length>25&&t.length<900)out.push({t,src:stateOf(p)+' '+(p.label||''),wb:stateOf(p)==='পশ্চিমবঙ্গ'});}
+  }
+  return out;
+}
+function closestPast(id,topic,style,k=12){
+  const words=String(topic||'').toLowerCase().split(/[\s,।;:\-–()\/]+/).filter(w=>w.length>=2);
+  if(!words.length)return [];
+  const stems=words.map(w=>w.length>4?w.slice(0,Math.ceil(w.length*0.7)):w);
+  return pastChunks(id,style).map(c=>{const low=c.t.toLowerCase();let sc=0;for(const st of stems)if(low.includes(st))sc+=st.length>=4?2:1;return {...c,sc:sc+(c.wb?0.5:0)};})
+    .filter(c=>c.sc>=2).sort((a,b)=>b.sc-a.sc).slice(0,k);
+}
+const fbKey=(q,t)=>q.s||deptOf(t?.dept)?.note||t?.dept||'';
 function genPrompt(d,topic,src,n,hasImg,made,style){
-  const past=src==='past'?'':pastText(d.id,style),N=d.note&&NOTES[d.note],note=N?N.text:'',others=N&&style==='all'?N.others||'':'';
-  const srcLine=src==='book'?'Make every question ONLY from the content of the attached textbook/study pages.'
-    :src==='mix'?'Use the attached textbook pages as the main source, AND also add questions from your own general knowledge of this topic that go beyond those pages (about half and half).'
+  const past=src==='past'?'':pastText(d.id,style,40000),N=d.note&&NOTES[d.note],note=N?N.text:'',others=N&&style==='all'?N.others||'':'';
+  const LV=d.note&&LEVEL[d.note];
+  const near=closestPast(d.id,topic,style);
+  const fb=D.fb[d.note||d.id]||[],good=fb.filter(x=>x.v==='up').slice(-8),bad=fb.filter(x=>x.v==='down').slice(-8);
+  const srcLine=src==='book'?'Make every question ONLY from the content of the attached textbook/study pages — but at TET level (see LEVEL below), not as simple recall of a child\'s textbook sentence.'
+    :src==='mix'?'Use the attached textbook pages as the main source, AND also add questions from your own general knowledge of this topic that go beyond those pages (about half and half). Stay inside the SYLLABUS below.'
     :src==='past'?`Make questions on this topic AND on the closely related neighbouring topics of the syllabus (for example, for Piaget also Vygotsky, Bruner and stages of cognitive development; for সন্ধি also সমাস and বর্ণবিশ্লেষণ) — about half on the topic itself, half on its neighbours.${hasImg?' Use the attached pages too.':''}`
-    :'No pages are attached. Make questions on this topic from your own knowledge, at exam level.';
-  return `You make multiple-choice practice questions for a candidate preparing for the West Bengal Primary TET (Teacher Eligibility Test, classes I-V).
+    :'No pages are attached. Make questions on this topic from your own knowledge, at exam level, inside the SYLLABUS below.';
+  return `You make multiple-choice practice questions for a candidate preparing for the West Bengal Primary TET (Teacher Eligibility Test, classes I-V). Your questions must look and feel exactly like questions from the real West Bengal Primary TET paper — same difficulty, same length, same wording style.
 Department (subject): ${d.name}
 Today's topic: ${topic||'(not given — take it from the attached pages)'}
 ${hasImg?'Attached: photos/PDF of the textbook or study pages for today.':''}
 Source rule: ${srcLine}
+${LV?`\nLEVEL — how hard and what kind of questions:\n${LV.level}\n\nMIX OF QUESTION TYPES in this test (counted from the real West Bengal papers; follow it roughly):\n${LV.mix}\n\nSYLLABUS — never go outside these topics:\n${LV.syl}\n`:''}
+${near.length>=3?`\nCLOSEST REAL PAST QUESTIONS ON THIS TOPIC (from scanned papers, so some letters may be garbled). Study them first. Your questions must match THESE in difficulty, length, option style and the kind of thinking they ask for:\n${near.map((c,i)=>`[${i+1}] (${c.src}) ${c.t}`).join('\n')}\n`:'\nNo past question on exactly this topic was found — match the general level of the past papers below.\n'}
+${good.length?`\nQUESTIONS THE CANDIDATE MARKED AS GOOD — make more like these:\n${good.map(x=>'- '+x.q+' ['+x.o.join(' / ')+']').join('\n')}\n`:''}
+${bad.length?`\nQUESTIONS THE CANDIDATE MARKED AS BAD (wrong level or poor quality) — do NOT make questions like these:\n${bad.map(x=>'- '+x.q+' ['+x.o.join(' / ')+']').join('\n')}\n`:''}
 ${note?`\nHOW WEST BENGAL TET QUESTIONS IN THIS SUBJECT LOOK (notes from the 2013, 2017, 2023 and 2026 papers) — follow this style, mix of question types and difficulty:\n${note}\n`:''}
 ${others?`\nHOW NEIGHBOURING STATES' TET PAPERS IN THIS SUBJECT LOOK (Assam 2023, Odisha 2025, Jharkhand 2026) — also use these kinds of questions:\n${others}\n`:''}
-${past?`\nPAST QUESTION PAPERS the candidate added (each block labelled with its state; papers of other states may be in Hindi or English — use them for the kinds of questions, not for language):\n<<<${past}>>>\n`:''}
+${past?`\nPAST QUESTION PAPERS (each block labelled with its state; papers of other states may be in Hindi or English — use them for the kinds of questions, not for language):\n<<<${past}>>>\n`:''}
 ${made.length?'Already in this test — do NOT repeat or closely copy:\n'+made.map((q,i)=>`${i+1}. ${q.q.slice(0,90)}`).join('\n')+'\n':''}
 Make exactly ${n} NEW questions. Do not copy any past question word for word.
 Rules:
-- Exactly 4 options each and exactly one correct option.
-- Language: English questions for an English subject; Bengali for everything else. Never Hindi.
+- Exactly 4 options each and exactly one correct option. All four options must be plausible; no joke options; avoid "all of these"/"none of these" unless real papers on this topic use them.
+- Language: English questions for an English subject; Bengali for everything else. Never Hindi. Use the standard terms used in West Bengal school books.
 - Work out each answer yourself and check it twice; for arithmetic redo the calculation. The answer key MUST be correct.
 - "e" is an explanation in simple, plain Bengali: why the correct option is right; for maths every step with the actual numbers (ধাপ ১, ধাপ ২ …); then one line on why the most tempting wrong option is wrong. 2 to 6 short sentences.
 Reply with ONLY a JSON array: [{"q":"প্রশ্ন","o":["বিকল্প ১","বিকল্প ২","বিকল্প ৩","বিকল্প ৪"],"a":1,"e":"ব্যাখ্যা"}] — "a" is the 0-based index of the correct option.`;
+}
+function verifyPrompt(d,qs){
+  const LV=d.note&&LEVEL[d.note];
+  return `You are a strict question setter for the West Bengal Primary TET (classes I-V teachers). Check each multiple-choice question below for the subject "${d.name}".
+${LV?`Expected level: ${LV.level}\nSyllabus: ${LV.syl}\n`:''}
+For EACH question decide:
+1. Is it at real WB Primary TET level and inside the syllabus (not childish, not too obscure or too hard)?
+2. Is exactly one option correct (not two defensible answers, not zero)?
+3. Which option is truly correct? Solve it yourself; redo any arithmetic step by step.
+4. Is the wording clear and correct (grammar, spelling, standard terms)?
+Questions:
+${qs.map((q,i)=>`[${i}] ${q.q}\n   0) ${q.o[0]} | 1) ${q.o[1]} | 2) ${q.o[2]} | 3) ${q.o[3]}\n   marked answer: ${q.a}`).join('\n')}
+Reply with ONLY a JSON array, one item per question: [{"i":0,"keep":true,"a":2}]. "a" is the truly correct 0-based option. "keep" is false if the question fails check 1, 2 or 4. If keep is true but "a" differs from the marked answer, also add "e": a new explanation in simple plain Bengali (maths: every step with numbers).`;
 }
 function findPrompt(d,topic,max){
   return `Below are past TET question papers that a candidate saved for the subject "${d.name}". Each block starts with its state and year.
@@ -438,8 +554,10 @@ function clean(arr){
 
 async function generate(){
   const d=deptOf(view.id),total=view.count,files=view.files||[];
-  gen={done:0,total,qs:[],ctl:new AbortController()};render();
-  const sig={signal:gen.ctl.signal,onWait:()=>{gen.msg='Gemini এখন ব্যস্ত, কয়েক সেকেন্ড অপেক্ষা করে আবার চেষ্টা করছি…';render();}};
+  gen={done:0,total,qs:[],ctl:new AbortController(),makers:new Set(),dropped:0,fixed:0};render();
+  const used=()=>{if(lastAI)gen.makers.add(lastAI);};
+  const sig={signal:gen.ctl.signal,onWait:()=>{gen.msg='AI এখন ব্যস্ত, কয়েক সেকেন্ড অপেক্ষা করে আবার চেষ্টা করছি…';render();},
+    onSwitch:n=>{gen.msg=`আগের চাবি এখন কাজ করছে না, ${n} দিয়ে চেষ্টা করছি…`;render();}};
   let parts0=[];
   try{
     if(files.length&&view.src!=='topic'){gen.msg='ছবি/PDF তৈরি করছি…';render();parts0=await fileParts(files);}
@@ -447,31 +565,50 @@ async function generate(){
   try{
     if(!view.topic&&parts0.length){
       gen.msg='পাতাগুলো দেখে টপিক বুঝছি…';render();
-      const t=await gem([...parts0,{text:`These are textbook/study pages for the West Bengal Primary TET subject "${d.name}". What topic do they cover? Reply with only the topic name in Bengali (English for an English-language subject), 2 to 6 words, nothing else.`}],sig);
-      view.topic=t.trim().split('\n')[0].replace(/^["'“”]+|["'“”।.]+$/g,'').slice(0,60);render();
+      const t=await ai([...parts0,{text:`These are textbook/study pages for the West Bengal Primary TET subject "${d.name}". What topic do they cover? Reply with only the topic name in Bengali (English for an English-language subject), 2 to 6 words, nothing else.`}],sig);
+      used();view.topic=t.trim().split('\n')[0].replace(/^["'“”]+|["'“”।.]+$/g,'').slice(0,60);render();
     }
     if(view.src==='past'){
       gen.msg=`পুরনো প্রশ্নপত্রে "${view.topic}"-এর প্রশ্ন খুঁজছি…`;render();
-      const old=clean(await gem([{text:findPrompt(d,view.topic,total)}],{json:true,...sig})).slice(0,total);
-      gen.qs.push(...old);gen.done=gen.qs.length;gen.found=old.length;render();
+      const old=clean(await ai([{text:findPrompt(d,view.topic,total)}],{json:true,...sig})).slice(0,total);
+      used();gen.qs.push(...old);gen.done=gen.qs.length;gen.found=old.length;render();
     }
   }catch(e){gen.err=errMsg(e);render();return;}
   const left=total-gen.qs.length,nb=Math.max(1,Math.ceil(left/10)),per=Math.ceil(left/nb);
   for(let b=0;gen.qs.length<total;b++){
+    if(b>=nb*3+2){gen.err='বারবার চেষ্টা করেও যথেষ্ট ভালো প্রশ্ন আসেনি।';render();return;}
     const n=Math.min(per,total-gen.qs.length);
     gen.msg=`${gen.found!=null?`পুরনো প্রশ্ন পাওয়া গেল ${bn(gen.found)}টা। `:''}ধাপ ${bn(b+1)}: ${bn(n)}টা নতুন প্রশ্ন বানাচ্ছি… (এক-দু মিনিট লাগতে পারে)`;render();
     let got;
-    try{got=clean(await gem([...parts0,{text:genPrompt(d,view.topic,view.src,n,parts0.length>0,gen.qs,view.style)}],{json:true,...sig}));}
+    const ask=VERIFY()?n+Math.max(1,Math.ceil(n*0.2)):n;
+    try{got=clean(await ai([...parts0,{text:genPrompt(d,view.topic,view.src,ask,parts0.length>0,gen.qs,view.style)}],{json:true,...sig}));used();}
     catch(e){gen.err=errMsg(e);render();return;}
     if(!got.length){gen.err='এই ধাপে কোনো প্রশ্ন আসেনি। আবার চেষ্টা করুন।';render();return;}
     got.forEach(q=>delete q.src);
+    if(VERIFY()){
+      gen.msg=`ধাপ ${bn(b+1)}: ${bn(got.length)}টা প্রশ্ন আবার মিলিয়ে দেখছি…`;render();
+      try{
+        let r=await ai([{text:verifyPrompt(d,got)}],{json:true,...sig});used();
+        if(r&&!Array.isArray(r))r=Object.values(r).find(Array.isArray)||[];
+        const keep=[];
+        got.forEach((q,i)=>{
+          const v=(r||[]).find(x=>Number(x?.i)===i);
+          if(!v){keep.push(q);return;}
+          if(v.keep===false){gen.dropped++;return;}
+          const a=Number(v.a);
+          if(Number.isInteger(a)&&a>=0&&a<=3&&a!==q.a){if(v.e){q.a=a;q.e=String(v.e);gen.fixed++;}else{gen.dropped++;return;}}
+          keep.push(q);
+        });
+        got=keep;
+      }catch(e){if(e.code==='cancelled'){gen.err=errMsg(e);render();return;}}
+    }
     gen.qs.push(...got.slice(0,total-gen.qs.length));gen.done=gen.qs.length;render();
   }
   await startTest(gen.qs);
 }
 async function startTest(qs){
   const d=deptOf(view.id);
-  cur={id:'t'+uid(),dept:d.id,deptName:d.name,topic:view.topic||'',at:Date.now(),qs,ans:qs.map(()=>null),submitted:false,spent:0,startedAt:Date.now()};
+  cur={id:'t'+uid(),dept:d.id,deptName:d.name,topic:view.topic||'',at:Date.now(),maker:gen?[...gen.makers]:[],verified:!!(gen&&VERIFY()),dropped:gen?.dropped||0,fixed:gen?.fixed||0,qs,ans:qs.map(()=>null),submitted:false,spent:0,startedAt:Date.now()};
   if(view.tlim>0){cur.limit=view.tlim*60000;cur.deadline=Date.now()+cur.limit;}
   gen=null;D.tests.push(cur);await save('tests');try{await dset('draft',null);}catch(e){}
   go({name:'test',id:d.id,i:0});
@@ -492,7 +629,7 @@ async function readPaper(){
     for(let i=0;i<groups.length;i++){
       note(`পড়ছি: ${bn(i+1)} / ${bn(groups.length)} ভাগ… বড় PDF-এ কয়েক মিনিট লাগতে পারে।`);
       const parts=await fileParts(groups[i]);
-      const t=await gem([...parts,{text:`These files are a past exam question paper (it may contain several subjects, and may print each question in both English and Bengali). Copy out ONLY the questions that belong to the subject "${d.name}". Copy each one exactly as printed, in its original language (if a question is printed in both English and Bengali, keep the Bengali one; for an English-language subject keep the English), keep the question numbers and all options (A/B/C/D). If an answer is marked or an answer key is printed, add a line "উত্তর: …" after that question. Ignore advertisements, page headers and footers. Write nothing else. If no question of this subject is present, write only: NONE`}],{signal:view.ctl.signal});
+      const t=await ai([...parts,{text:`These files are a past exam question paper (it may contain several subjects, and may print each question in both English and Bengali). Copy out ONLY the questions that belong to the subject "${d.name}". Copy each one exactly as printed, in its original language (if a question is printed in both English and Bengali, keep the Bengali one; for an English-language subject keep the English), keep the question numbers and all options (A/B/C/D). If an answer is marked or an answer key is printed, add a line "উত্তর: …" after that question. Ignore advertisements, page headers and footers. Write nothing else. If no question of this subject is present, write only: NONE`}],{signal:view.ctl.signal});
       if(!/^\s*NONE\s*$/.test(t))base+=t.trim()+'\n\n';
       view.text=base;const ta=document.getElementById('ptext');if(ta)ta.value=base;
     }
@@ -503,7 +640,7 @@ async function readPaper(){
 async function recheck(i){
   const q=cur.qs[i];view.rc=i;view.rcMsg=view.rcMsg||{};delete view.rcMsg[i];render();
   try{
-    const r=await gem([{text:`Check this exam multiple-choice question very carefully. Solve it yourself step by step (redo any arithmetic) and decide which option is truly correct.
+    const r=await ai([{text:`Check this exam multiple-choice question very carefully. Solve it yourself step by step (redo any arithmetic) and decide which option is truly correct.
 Subject: ${q.s?SUBJ[q.s]:cur.deptName}
 ${q.p?'Passage: '+q.p+'\n':''}Question: ${q.q}
 Options: ${q.o.map((o,k)=>`${k}) ${o}`).join(' | ')}
@@ -528,15 +665,36 @@ const A={
     view.instHelp=true;render();
   },
   settings:()=>go({name:'settings'}),
-  saveKey:async()=>{
-    const k=document.getElementById('kin').value.replace(/\s+/g,'');
-    if(!/^(AIza[\w-]{20,}|AQ\.[\w.\-]{20,})$/.test(k)){msg('চাবিটা ঠিক মনে হচ্ছে না। AQ. বা AIza দিয়ে শুরু হওয়া পুরো লেখাটা, ফাঁকা জায়গা ছাড়া, কপি করুন।');return;}
-    try{localStorage.setItem('gkey',k);localStorage.removeItem('gmodels2');localStorage.removeItem('gmodel');}catch(e){}
-    msg('যাচাই করছি…',true);
-    try{await gem([{text:'Reply with the single word OK.'}],{onWait:()=>msg('Gemini ব্যস্ত, একটু অপেক্ষা করে আবার চেষ্টা করছি…',true)});msg('চাবি কাজ করছে। এখন প্রশ্ন বানাতে পারবেন।',true);}
-    catch(e){if(e.code==='busy')msg('চাবি ঠিক আছে, সেভ হয়ে গেছে। তবে Google-এর Gemini এই মুহূর্তে খুব ব্যস্ত — কয়েক মিনিট পরে প্রশ্ন বানাবেন।',true);else msg(errMsg(e));}
+  saveKey:async b=>{
+    const two=b.dataset.n==='2',box=two?'msg_2':'msg',lk=two?'gkey2':'gkey';
+    const say=(t,g)=>{const m=document.getElementById(box);if(m)m.innerHTML=`<div class="${g?'note':'err'}">${esc(t)}</div>`;};
+    const k=document.getElementById(two?'kin2':'kin').value.replace(/\s+/g,'');
+    if(!/^(AIza[\w-]{20,}|AQ\.[\w.\-]{20,})$/.test(k)){say('চাবিটা ঠিক মনে হচ্ছে না। AQ. বা AIza দিয়ে শুরু হওয়া পুরো লেখাটা, ফাঁকা জায়গা ছাড়া, কপি করুন।');return;}
+    if(two&&k===KEY()){say('এটা প্রথম চাবিটাই। অন্য Google অ্যাকাউন্ট থেকে বানানো চাবি দিন।');return;}
+    try{localStorage.setItem(lk,k);if(!two){localStorage.removeItem('gmodels2');localStorage.removeItem('gmodel');}}catch(e){}
+    say('যাচাই করছি…',true);
+    try{await gem([{text:'Reply with the single word OK.'}],{key:k,onWait:()=>say('Gemini ব্যস্ত, একটু অপেক্ষা করে আবার চেষ্টা করছি…',true)});say('চাবি কাজ করছে।',true);}
+    catch(e){if(e.code==='busy')say('চাবি ঠিক আছে, সেভ হয়ে গেছে। তবে Gemini এই মুহূর্তে খুব ব্যস্ত।',true);else if(e.code==='quota')say('চাবি সেভ হয়েছে, কিন্তু এই চাবির আজকের সীমা শেষ। কাল থেকে কাজ করবে।',true);else say(errMsg(e));}
   },
-  delKey:()=>{try{localStorage.removeItem('gkey');}catch(e){}go({name:'settings'});},
+  saveCKey:async()=>{
+    const say=(t,g)=>{const m=document.getElementById('msg_c');if(m)m.innerHTML=`<div class="${g?'note':'err'}">${esc(t)}</div>`;};
+    const k=document.getElementById('ckin').value.replace(/\s+/g,'');
+    if(!/^sk-ant-[\w\-]{20,}$/.test(k)){say('চাবিটা ঠিক মনে হচ্ছে না। sk-ant- দিয়ে শুরু হওয়া পুরো লেখাটা কপি করুন।');return;}
+    try{localStorage.setItem('ckey',k);}catch(e){}
+    say('যাচাই করছি…',true);
+    try{await cla([{text:'Reply with the single word OK.'}],{key:k});say('Claude চাবি কাজ করছে। Gemini না চললে অ্যাপ এটা ব্যবহার করবে।',true);}
+    catch(e){say(errMsg(e));}
+  },
+  cmodel:b=>{try{localStorage.setItem('cmodel',b.dataset.k);}catch(e){}render();},
+  verify:b=>{try{localStorage.setItem('verify',b.checked?'1':'0');}catch(e){}},
+  delKey:b=>{try{localStorage.removeItem(b.dataset.k);}catch(e){}go({name:'settings'});},
+  vote:async b=>{
+    const i=Number(b.dataset.i),v=b.dataset.v,q=cur.qs[i];
+    q.fb=q.fb===v?null:v;await save('tests');
+    const k=fbKey(q,cur);
+    if(k){const L2=(D.fb[k]||[]).filter(x=>x.q!==q.q);if(q.fb)L2.push({q:q.q,o:q.o,a:q.a,v:q.fb,at:Date.now()});D.fb[k]=L2.slice(-60);await save('fb');}
+    render();
+  },
   open:b=>go({name:'dept',id:b.dataset.id}),
   back:()=>{if(view.ctl)view.ctl.abort();if((view.name==='result'&&cur?.set)||!view.id)go({name:'home'});else go({name:'dept',id:view.id,files:view.files||[]});},
   addDept:async()=>{
@@ -553,7 +711,7 @@ const A={
   make:()=>{
     const topic=document.getElementById('topic').value.trim(),count=Number(document.getElementById('cnt').value),src=view.src||'book',tRaw=document.getElementById('tlim').value.trim(),tlim=tRaw?toNum(tRaw):count;
     if(!Number.isFinite(tlim)||tlim<0||tlim>600){msg('সময় মিনিটে লিখুন — যেমন ৩০। সময়ের বাঁধন না চাইলে ০।');return;}
-    if(!KEY()){msg(errMsg({code:'nokey'}));return;}
+    if(!hasAI()){msg(errMsg({code:'nokey'}));return;}
     if(src==='topic'&&!topic){msg('"শুধু টপিক থেকে" বাছলে টপিক লিখতে হবে।');return;}
     if(src==='past'&&!papersOf(view.id).length){msg('এই বিভাগে এখনও কোনো প্রশ্নপত্র যোগ করা নেই। আগে "+ প্রশ্নপত্র যোগ করুন" দিয়ে PDF দিন।');return;}
     if(src==='past'&&!topic&&!(view.files||[]).length){msg('টপিক লিখুন, অথবা বইয়ের পাতার ছবি দিন।');return;}
@@ -562,7 +720,7 @@ const A={
   },
   stopGen:()=>gen?.ctl.abort(),
   startPartial:()=>startTest(gen.qs),
-  addPaper:()=>{if(!KEY()){msg(errMsg({code:'nokey'}));return;}go({name:'paper',id:view.id,fresh:true});},
+  addPaper:()=>{if(!hasAI()){msg(errMsg({code:'nokey'}));return;}go({name:'paper',id:view.id,fresh:true});},
   seePaper:b=>{const p=papersOf(view.id).find(x=>x.id===b.dataset.id);go({name:'paper',id:view.id,pid:p.id,builtin:!!p.builtin,label:p.label,state:stateOf(p),text:p.text,fresh:true});},
   delPaper:async b=>{const id=b.dataset.id;if(view.delP!==id){view.delP=id;render();return;}view.delP=null;D.papers=D.papers.filter(p=>p.id!==id);await save('papers');render();},
   readPaper:()=>{if(!view.busy)readPaper();},
@@ -623,18 +781,19 @@ async function importFile(f){
     const m2=document.getElementById('msg2');if(m2)m2.innerHTML=`<div class="note">নেওয়া হল: নতুন বিভাগ ${bn(nd)}টা, প্রশ্নপত্র ${bn(np)}টা।</div>`;
   }catch(e){if(m)m.innerHTML='<div class="err">এই ফাইলটা এই অ্যাপের নয়, বা নষ্ট হয়ে গেছে।</div>';}
 }
-app.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&A[b.dataset.a]){e.preventDefault();A[b.dataset.a](b);}});
+app.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&b.type!=='checkbox'&&A[b.dataset.a]){e.preventDefault();A[b.dataset.a](b);}});
 app.addEventListener('change',e=>{
   const t=e.target;
   if(t.classList.contains('fpick')&&t.files?.length){const k=t.dataset.key;view[k]=[...(view[k]||[]),...t.files];t.value='';if(k==='files')saveDraft();render();}
   if(t.id==='impFile'&&t.files[0])importFile(t.files[0]);
+  if(t.type==='checkbox'&&A[t.dataset.a])A[t.dataset.a](t);
 });
 
 /* ---------- শুরু ---------- */
 (async()=>{
   try{
     idb=await openDB();
-    D.depts=(await dget('depts'))||null;D.papers=(await dget('papers'))||[];D.tests=(await dget('tests'))||[];
+    D.depts=(await dget('depts'))||null;D.papers=(await dget('papers'))||[];D.tests=(await dget('tests'))||[];D.fb=(await dget('fb'))||{};
     if(!D.depts){D.depts=Object.entries(SUBJ).map(([k,v],i)=>({id:k,name:v,note:k,at:i}));await save('depts');}
     try{navigator.storage?.persist?.();}catch(e){}
   }catch(e){app.innerHTML='<h1>প্রশ্ন অনুশীলন</h1><div class="err">এই ব্রাউজারে তথ্য রাখা যাচ্ছে না। Chrome-এ খুলুন (Incognito নয়)।</div>';return;}
